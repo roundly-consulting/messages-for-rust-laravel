@@ -1,7 +1,9 @@
 //! The package's listeners, found by the provider's `app.discover`.
 //!
 //! The thread pointer moves inside the write's transaction (`at_dispatch`); the broadcasts,
-//! notifications and attachment work run once the write commits.
+//! notifications and attachment work run once the write commits. Their failures are reported,
+//! never returned: the write is stored by then, and an error would invite a retry that writes it
+//! twice (the PHP twin queues this work, so it never fails the call either).
 
 use laravel::event::{Event, listener};
 use laravel::model::{Created, Deleted, Updated};
@@ -10,7 +12,7 @@ use crate::config::{MessagesConfig, ModelEvent};
 use crate::error::framework;
 use crate::events::MessageSent;
 use crate::models::{Message, Participant};
-use crate::support::{broadcasts, latest};
+use crate::support::{broadcasts, committed, latest};
 
 /// A message was written: move its thread's pointer.
 #[listener(at_dispatch)]
@@ -52,9 +54,8 @@ fn update_events(was_trashed: bool, is_trashed: bool) -> &'static [ModelEvent] {
 
 #[listener]
 async fn broadcast_created_message(event: Event<Created<Message>>) -> laravel::Result<()> {
-    broadcasts::message(&event.model, ModelEvent::Created)
-        .await
-        .map_err(framework)
+    committed::reported(broadcasts::message(&event.model, ModelEvent::Created).await);
+    Ok(())
 }
 
 #[listener]
@@ -65,23 +66,21 @@ async fn broadcast_updated_message(event: Event<Updated<Message>>) -> laravel::R
         event.model.trashed()
     };
     for kind in update_events(was_trashed, event.model.trashed()) {
-        broadcasts::message(&event.model, *kind).await.map_err(framework)?;
+        committed::reported(broadcasts::message(&event.model, *kind).await);
     }
     Ok(())
 }
 
 #[listener]
 async fn broadcast_deleted_message(event: Event<Deleted<Message>>) -> laravel::Result<()> {
-    broadcasts::message(&event.model, ModelEvent::Deleted)
-        .await
-        .map_err(framework)
+    committed::reported(broadcasts::message(&event.model, ModelEvent::Deleted).await);
+    Ok(())
 }
 
 #[listener]
 async fn broadcast_created_participant(event: Event<Created<Participant>>) -> laravel::Result<()> {
-    broadcasts::participant(&event.model, ModelEvent::Created)
-        .await
-        .map_err(framework)
+    committed::reported(broadcasts::participant(&event.model, ModelEvent::Created).await);
+    Ok(())
 }
 
 #[listener]
@@ -92,23 +91,23 @@ async fn broadcast_updated_participant(event: Event<Updated<Participant>>) -> la
         event.model.trashed()
     };
     for kind in update_events(was_trashed, event.model.trashed()) {
-        broadcasts::participant(&event.model, *kind).await.map_err(framework)?;
+        committed::reported(broadcasts::participant(&event.model, *kind).await);
     }
     Ok(())
 }
 
 #[listener]
 async fn broadcast_deleted_participant(event: Event<Deleted<Participant>>) -> laravel::Result<()> {
-    broadcasts::participant(&event.model, ModelEvent::Deleted)
-        .await
-        .map_err(framework)
+    committed::reported(broadcasts::participant(&event.model, ModelEvent::Deleted).await);
+    Ok(())
 }
 
 /// A message deleted for good takes its attachments with it
 /// (`MESSAGES_MEDIA_CLEANUP_ON_FORCE_DELETE`).
 #[listener]
 async fn clear_deleted_message_attachments(event: Event<Deleted<Message>>) -> laravel::Result<()> {
-    crate::media::clear_attachments(&event.model).await.map_err(framework)
+    committed::reported(crate::media::clear_attachments(&event.model).await);
+    Ok(())
 }
 
 /// Notifies the other participants of a new message (`MESSAGES_NOTIFICATIONS`).
@@ -117,7 +116,8 @@ async fn notify_participants(event: Event<MessageSent>) -> laravel::Result<()> {
     if !MessagesConfig::current().notifications {
         return Ok(());
     }
-    crate::notify::new_message(&event.message).await.map_err(framework)
+    committed::reported(crate::notify::new_message(&event.message).await);
+    Ok(())
 }
 
 /// Queues the variants of a new message's image attachments (`MESSAGES_MEDIA_WARM_ON_SEND`).
@@ -126,5 +126,6 @@ async fn warm_attachment_variants(event: Event<MessageSent>) -> laravel::Result<
     if !MessagesConfig::current().warm_on_send {
         return Ok(());
     }
-    crate::media::warm(&event.message).await.map_err(framework)
+    committed::reported(crate::media::warm(&event.message).await);
+    Ok(())
 }

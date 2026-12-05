@@ -1,12 +1,11 @@
-use laravel::db;
 use laravel::model::update;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::actions::send_message::lock;
 use crate::enums::ParticipantRole;
-use crate::error::{Action, MessagesError, framework};
+use crate::error::{Action, MessagesError};
 use crate::models::{Participant, Thread};
-use crate::support::{keys, permissions, reads};
+use crate::support::{committed, keys, permissions, reads};
 
 /// Hands a group thread's ownership on (the PHP `TransferOwnership`): the owner becomes an admin.
 #[derive(Debug, Clone, Copy, Default)]
@@ -38,9 +37,7 @@ impl TransferOwnership {
             return Err(MessagesError::DirectThreadHasNoRoles);
         }
         let thread_id = thread.id;
-        db::transaction(async move |_tx| transfer(thread_id, &current, &next).await.map_err(framework))
-            .await
-            .map_err(MessagesError::lift)
+        committed::transaction(async move || transfer(thread_id, &current, &next).await).await
     }
 }
 

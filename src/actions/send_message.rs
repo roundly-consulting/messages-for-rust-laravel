@@ -4,10 +4,10 @@ use media_library_for_rust_laravel::media_library;
 use serde_json::{Map, Value, json};
 
 use crate::data::NewMessage;
-use crate::error::{Action, MessagesError, framework};
+use crate::error::{Action, MessagesError};
 use crate::events::MessageSent;
 use crate::models::{Message, Thread};
-use crate::support::{keys, reads, time};
+use crate::support::{committed, keys, reads, time};
 
 /// Sends a message into a thread: checks the sender takes part, snapshots the quoted parent,
 /// stores the message and its attachments, and stamps the thread's activity (the PHP
@@ -44,9 +44,7 @@ impl SendMessage {
         if let Some(parent) = input.parent_message_id {
             meta.insert("quote".to_owned(), quote(&input.thread, parent).await?);
         }
-        let message = db::transaction(async move |_tx| store(input, sender, meta).await.map_err(framework))
-            .await
-            .map_err(MessagesError::lift)?;
+        let message = committed::transaction(async move || store(input, sender, meta).await).await?;
         MessageSent {
             message: message.clone(),
         }

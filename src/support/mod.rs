@@ -2,6 +2,7 @@
 
 pub(crate) mod broadcasts;
 pub(crate) mod channels;
+pub(crate) mod committed;
 pub mod context;
 pub(crate) mod keys;
 pub(crate) mod latest;

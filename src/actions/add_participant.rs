@@ -1,4 +1,3 @@
-use laravel::db;
 use laravel::model::create;
 use package_toolkit_for_rust_laravel::reference::{self, ModelRef};
 use serde_json::Map;
@@ -8,10 +7,10 @@ use crate::actions::send_message::{lock, touch};
 use crate::config::MessagesConfig;
 use crate::data::{NewMessage, NewParticipant};
 use crate::enums::{MessageType, ParticipantRole};
-use crate::error::{Action, MessagesError, framework};
+use crate::error::{Action, MessagesError};
 use crate::events::ParticipantJoined;
 use crate::models::{Participant, Thread};
-use crate::support::{keys, permissions, reads};
+use crate::support::{committed, keys, permissions, reads};
 
 /// Adds a participant to a thread, or lets someone join an open one (the PHP `AddParticipant`).
 /// Someone already in is returned as they are.
@@ -44,13 +43,8 @@ impl AddParticipant {
         let creating = input.creating_thread;
         let (joined, created) = {
             let participant = participant.clone();
-            db::transaction(async move |_tx| {
-                insert(&thread, &participant, role, actor.as_ref(), creating)
-                    .await
-                    .map_err(framework)
-            })
-            .await
-            .map_err(MessagesError::lift)?
+            committed::transaction(async move || insert(&thread, &participant, role, actor.as_ref(), creating).await)
+                .await?
         };
         if !created {
             return Ok((joined, false));

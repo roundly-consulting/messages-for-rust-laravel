@@ -1,4 +1,3 @@
-use laravel::db;
 use laravel::model::create;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
@@ -6,10 +5,10 @@ use crate::actions::AddParticipant;
 use crate::config::MessagesConfig;
 use crate::data::{NewParticipant, NewThread};
 use crate::enums::ParticipantRole;
-use crate::error::{MessagesError, framework};
+use crate::error::MessagesError;
 use crate::events::ThreadCreated;
 use crate::models::Thread;
-use crate::support::{broadcasts, context, keys, time};
+use crate::support::{broadcasts, committed, context, keys, time};
 
 /// Starts a thread with its participants (the PHP `StartThread`): the first owns a group thread,
 /// the rest are members; a direct thread gets its pair key.
@@ -59,7 +58,7 @@ impl StartThread {
         let add = self.add;
         let is_direct = input.is_direct;
         let name = input.name.clone();
-        let thread = Box::pin(db::transaction(async move |_tx| {
+        let thread = Box::pin(committed::transaction(async move || {
             let thread = create!(Thread {
                 name,
                 is_public,
@@ -80,15 +79,14 @@ impl StartThread {
                 let mut joining = NewParticipant::new(&thread, participant);
                 joining.role = role;
                 joining.creating_thread = true;
-                add.execute(joining).await.map_err(framework)?;
+                add.execute(joining).await?;
             }
             Ok(thread)
         }))
-        .await
-        .map_err(MessagesError::lift)?;
+        .await?;
         let thread = Thread::query().find(thread.id).await?.unwrap_or(thread);
         ThreadCreated { thread: thread.clone() }.dispatch().await?;
-        broadcasts::thread_created(&thread).await?;
+        committed::reported(broadcasts::thread_created(&thread).await);
         Ok(thread)
     }
 }

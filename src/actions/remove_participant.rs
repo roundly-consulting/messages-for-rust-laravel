@@ -1,4 +1,4 @@
-use laravel::db::{self, col};
+use laravel::db::col;
 use laravel::model::update;
 
 use crate::actions::SendMessage;
@@ -6,10 +6,10 @@ use crate::actions::add_participant::system_notice;
 use crate::actions::send_message::{lock, touch};
 use crate::data::ParticipantRemoval;
 use crate::enums::ParticipantRole;
-use crate::error::{Action, MessagesError, framework};
+use crate::error::{Action, MessagesError};
 use crate::events::ParticipantLeft;
 use crate::models::{Participant, Thread};
-use crate::support::{keys, permissions, reads, time};
+use crate::support::{committed, keys, permissions, reads, time};
 
 /// Removes a participant from a thread, or lets them leave (the PHP `RemoveParticipant`). The
 /// owner of a group thread hands ownership on before leaving others behind.
@@ -44,13 +44,7 @@ impl RemoveParticipant {
         {
             let thread = input.thread.clone();
             let participant = participant.clone();
-            db::transaction(async move |_tx| {
-                remove(&thread, &participant, removes_other.as_ref())
-                    .await
-                    .map_err(framework)
-            })
-            .await
-            .map_err(MessagesError::lift)?;
+            committed::transaction(async move || remove(&thread, &participant, removes_other.as_ref()).await).await?;
         }
         touch(input.thread.id).await?;
         ParticipantLeft {
