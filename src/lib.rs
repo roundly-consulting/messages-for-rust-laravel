@@ -1,39 +1,70 @@
-//! Package Template for Laravel Rust.
+//! Messages between your models for Laravel Rust: direct and group threads, roles, read receipts,
+//! unread counts, attachments, broadcasting and pruning. The Rust twin of
+//! `roundly-consulting/messages-for-laravel`: the same tables, wire shapes and messages.
 //!
 //! The public API comes in three layers that run the same code:
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`messages()`]: the facade stand-in, with fluent builders and handles over the
+//!   [`MessagesApi`] in the container (a test can swap in [`MessagesFake`]);
+//! - [`MessagesManager`]: the contract's implementation, for dependency injection;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! Register the provider, with media-library's (attachments are media):
 //!
-//! ```ignore
-//! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
+//! ```no_run
+//! # use laravel::prelude::*;
+//! # use media_library_for_rust_laravel::MediaLibraryServiceProvider;
+//! # use messages_for_rust_laravel::{Message, MessagesServiceProvider};
+//! let app = Application::configure().with_providers(|providers| {
+//!     providers.add(MediaLibraryServiceProvider::default().model::<Message>());
+//!     providers.add(MessagesServiceProvider);
 //! });
+//! # let _ = app;
 //! ```
 
-use laravel::container::Inject;
-
 pub mod actions;
+mod channels;
+mod commands;
 mod config;
 mod contract;
+pub mod data;
+mod enums;
+mod error;
+mod events;
 mod fake;
+mod helper;
+mod listeners;
 mod manager;
+mod media;
+mod models;
+mod notify;
 mod provider;
+pub mod resources;
+mod support;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
+pub use channels::register_channels;
+pub use config::{List, MessagesConfig, Positive, Widths};
+pub use contract::MessagesApi;
+pub use enums::{MessageType, MessagingOperation, ParticipantRole};
+pub use error::{Action, MessagesError};
+pub use events::{
+    MessageDeleted, MessageEdited, MessageSent, MessagingBroadcast, ParticipantJoined, ParticipantLeft,
+    ParticipantTyping, ThreadArchived, ThreadCreated, ThreadRead, ThreadRenamed,
+};
+pub use fake::MessagesFake;
+pub use helper::{
+    ChannelsHandle, MessageHandle, Messages, ParticipantsHandle, PendingMessage, PendingThread, ThreadHandle, api,
+    messages,
+};
+pub use manager::MessagesManager;
+pub use media::WarmAttachmentVariants;
+pub use models::{Message, MessageFactory, Participant, ParticipantFactory, Thread, ThreadFactory};
+pub use notify::{NewMessageNotification, NewMessagePayload, NotifiesParticipants};
+pub use package_toolkit_for_rust_laravel::reference::ModelRef;
+pub use provider::MessagesServiceProvider;
+pub use support::context::{ResolvesThreadContext, ThreadContext, without_context_scope};
+pub use traits::HasMessaging;
 
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
-
-/// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
-}
+/// The translation namespace: `messages::messages.preview.deleted`.
+pub const NAMESPACE: &str = "messages";

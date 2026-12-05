@@ -1,0 +1,72 @@
+//! The reads the actions and the API share.
+
+use laravel::db::{self, col};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+
+use crate::error::MessagesError;
+use crate::models::{Message, Participant, Thread};
+use crate::support::context;
+
+/// `participant`'s current participation in `thread_id`.
+pub(crate) async fn participation(
+    thread_id: i64,
+    participant: &ModelRef,
+) -> Result<Option<Participant>, MessagesError> {
+    Ok(Participant::query()
+        .filter(Participant::in_thread(thread_id))
+        .filter(Participant::of(participant)?)
+        .filter(Participant::kept())
+        .order_by(Participant::id)
+        .first()
+        .await?)
+}
+
+/// Whether `participant` currently takes part in `thread_id`.
+pub(crate) async fn participates(thread_id: i64, participant: &ModelRef) -> Result<bool, MessagesError> {
+    Ok(participation(thread_id, participant).await?.is_some())
+}
+
+/// The thread `thread_id` as the package sees it: kept, and in the current context (the PHP
+/// `$message->thread` relation, under the soft-delete and context scopes).
+pub(crate) async fn scoped_thread(thread_id: i64) -> Result<Option<Thread>, MessagesError> {
+    Ok(Thread::query()
+        .filter(col("messaging_threads.id").eq(thread_id))
+        .filter(Thread::kept())
+        .filter(context::scope().await?)
+        .first()
+        .await?)
+}
+
+/// The newest message of `thread_id` that isn't unsent, by `(created_at, id)`.
+pub(crate) async fn newest_message_id(thread_id: i64) -> Result<Option<i64>, MessagesError> {
+    Ok(Message::query()
+        .filter(Message::in_thread(thread_id))
+        .filter(Message::kept())
+        .order_by(Message::created_at.desc())
+        .order_by(Message::id.desc())
+        .value(Message::id)
+        .await?)
+}
+
+/// How many messages `participant` hasn't read: in `thread_id`, or across the threads of
+/// `in_context`, or everywhere; always within the current thread context.
+pub(crate) async fn unread_count(
+    participant: &ModelRef,
+    thread_id: Option<i64>,
+    in_context: Option<&ModelRef>,
+) -> Result<u64, MessagesError> {
+    let mut threads = db::table("messaging_threads")
+        .filter(col("messaging_threads.id").eq(col("messaging_messages.thread_id")))
+        .filter(col("messaging_threads.deleted_at").is_null())
+        .filter(context::scope().await?);
+    if let Some(in_context) = in_context {
+        threads = threads.filter(context::in_context(in_context)?);
+    }
+    let mut query = Message::query()
+        .filter(Message::unread_for(participant)?)
+        .filter(db::exists(threads));
+    if let Some(thread_id) = thread_id {
+        query = query.filter(Message::in_thread(thread_id));
+    }
+    Ok(query.count().await?)
+}
