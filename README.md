@@ -29,8 +29,14 @@ realtime broadcasts with no class names on the wire.
 Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
-cargo add messages-for-rust-laravel media-library-for-rust-laravel
+cargo add messages-for-rust-laravel
+cargo add media-library-for-rust-laravel   # its provider stores the attachments
+cargo add package-toolkit-for-rust-laravel   # async_trait and RenderReference in the docs' samples
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build.
 
 ## Usage
 
