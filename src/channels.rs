@@ -5,19 +5,21 @@ use std::collections::HashMap;
 
 use laravel::auth::{Authenticatable, Authenticated};
 use laravel::broadcast::Channels;
+use laravel::config::Config;
 use laravel::model::Model;
 use laravel::routing::Params;
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
+use crate::config::MessagesConfig;
 use crate::support::{channels, reads};
 
-/// Registers the thread channels (a participant of the thread may listen) and the
-/// per-participant channel (only that participant may listen) for users of type `U`. Call it from
-/// your channel routes:
+/// The channel authorizers: a participant of the thread may listen on the thread channels, and
+/// only that participant on the per-participant channel, for users of type `U`. Hand it the
+/// configuration your channel routes receive, so custom channel names
+/// (`MESSAGES_BROADCASTING_*_CHANNEL`) get their authorizers too:
 ///
 /// ```no_run
 /// # use laravel::auth::Authenticatable;
-/// # use laravel::broadcast::Channels;
 /// # use laravel::model::model;
 /// # #[model]
 /// # #[derive(Authenticatable)]
@@ -28,24 +30,29 @@ use crate::support::{channels, reads};
 /// #     #[serde(skip)]
 /// #     pub remember_token: Option<laravel::auth::RememberToken>,
 /// # }
-/// pub fn routes(channel: &mut Channels) {
-///     messages_for_rust_laravel::register_channels::<User>(channel);
-/// }
+/// let app = laravel::Application::configure().with_routing(|routing, config| {
+///     routing.channels(messages_for_rust_laravel::register_channels::<User>(config));
+/// });
+/// # let _ = app;
 /// ```
-pub fn register_channels<U>(registry: &mut Channels)
+///
+/// The returned closure registers into any [`Channels`], so it composes with other channels:
+/// `let messages = register_channels::<User>(config);` then `messages(channels)` inside your own
+/// `routing.channels(…)` closure.
+pub fn register_channels<U>(config: &Config) -> impl FnOnce(&mut Channels) + Send + 'static
 where
     U: Authenticatable + Model<Key = i64> + Clone + Send + Sync + 'static,
 {
-    for template in channels::thread_templates() {
-        if !channels::placeholders(&template).iter().any(|key| key == "id") {
-            continue;
+    let config = MessagesConfig::from_config(config);
+    move |registry: &mut Channels| {
+        for template in channels::thread_templates(&config) {
+            if !channels::placeholders(&template).iter().any(|key| key == "id") {
+                continue;
+            }
+            registry.private(&template, participates::<U>);
         }
-        registry.private(&template, participates::<U>);
+        registry.private(config.thread_per_participant_channel(), is_own_channel::<U>);
     }
-    let template = crate::MessagesConfig::current()
-        .thread_per_participant_channel()
-        .to_owned();
-    registry.private(&template, is_own_channel::<U>);
 }
 
 fn reference<U: Model<Key = i64>>(user: &U) -> ModelRef {

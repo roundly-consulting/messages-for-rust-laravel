@@ -21,8 +21,8 @@ fn realtime() -> Application {
     .with_auth(|auth, _| {
         auth.session::<laravel::model::Users<common::Login>>();
     })
-    .with_routing(|routing, _| {
-        routing.channels(register_channels::<common::Login>);
+    .with_routing(|routing, config| {
+        routing.channels(register_channels::<common::Login>(config));
     })
     .create()
 }

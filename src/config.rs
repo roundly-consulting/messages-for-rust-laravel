@@ -200,6 +200,13 @@ impl MessagesConfig {
             .unwrap_or_default()
     }
 
+    /// The settings in `config` (the one routes and events are registered with), or the
+    /// defaults when the provider isn't registered.
+    #[must_use]
+    pub fn from_config(config: &laravel::config::Config) -> Self {
+        config.get::<Self>().cloned().unwrap_or_default()
+    }
+
     /// Checks the settings together, as the PHP twin's strict readers do one by one.
     ///
     /// # Errors
