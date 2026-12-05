@@ -1,6 +1,8 @@
-use laravel::db::col;
+use laravel::db::{self, col};
+use laravel::stream::TryStreamExt as _;
 use laravel::time::ToSpan as _;
 
+use crate::config::MessagesConfig;
 use crate::data::Prune;
 use crate::error::MessagesError;
 use crate::models::Message;
@@ -8,6 +10,9 @@ use crate::support::latest;
 
 /// The longest window honoured (about 19,000 years): longer reaches before the earliest date.
 const MAX_DAYS: i64 = 7_000_000;
+
+/// Messages read per page while clearing attachments (the PHP `each()` chunk).
+const PAGE: u64 = 1_000;
 
 /// Deletes messages older than a number of days for good, unsent ones too, with their
 /// attachments (the PHP `PruneMessages`).
@@ -37,19 +42,27 @@ impl PruneMessages {
             return Ok(0);
         };
         let query = || {
-            let query = Message::query().filter(col("messaging_messages.created_at").lt(cutoff));
+            let query = db::table("messaging_messages").filter(col("messaging_messages.created_at").lt(cutoff));
             match input.thread_id {
                 Some(thread_id) => query.filter(Message::in_thread(thread_id)),
                 None => query,
             }
         };
-        let old = query().get().await?;
-        for message in &old {
-            crate::media::clear_attachments(message).await?;
+        // Keys only, a page at a time (the PHP `each()` + `distinct()->pluck()`): a first prune of
+        // a large table never holds every message in memory.
+        if MessagesConfig::current().cleanup_on_force_delete {
+            let mut pages = query().select([col("id")]).chunk_by_id::<(i64,)>(PAGE, "id");
+            while let Some(page) = pages.try_next().await? {
+                for (id,) in page {
+                    crate::media::clear_attachments_of(Message::model_ref_of(id)).await?;
+                }
+            }
         }
-        let mut thread_ids: Vec<i64> = old.iter().map(|message| message.thread_id).collect();
-        thread_ids.sort_unstable();
-        thread_ids.dedup();
+        let thread_ids: Vec<i64> = query()
+            .select([col("messaging_messages.thread_id")])
+            .distinct()
+            .pluck("thread_id")
+            .await?;
         let pruned = query().delete().await?;
         for thread_id in thread_ids {
             latest::sync(thread_id).await?;

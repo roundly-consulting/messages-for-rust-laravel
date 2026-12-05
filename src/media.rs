@@ -4,7 +4,9 @@
 use laravel::queue::{Queueable, job};
 use laravel::time::{Dates as _, Moment, ToSpan as _};
 use media_library_for_rust_laravel::data::Visibility;
-use media_library_for_rust_laravel::{HasMedia, Media, MediaBucket, MediaBuckets, TemporaryUrlOptions, media_library};
+use media_library_for_rust_laravel::{
+    HasMedia, Media, MediaBucket, MediaBuckets, ModelRef, TemporaryUrlOptions, media_library,
+};
 
 use crate::config::MessagesConfig;
 use crate::error::{MessagesError, framework};
@@ -53,10 +55,12 @@ pub(crate) async fn clear_attachments(message: &Message) -> Result<(), MessagesE
     if !MessagesConfig::current().cleanup_on_force_delete {
         return Ok(());
     }
-    media_library()
-        .await?
-        .clear(Some(message.model_ref()), &bucket_name())
-        .await?;
+    clear_attachments_of(message.model_ref()).await
+}
+
+/// Deletes the attachments of the message `message` names, whatever the cleanup setting.
+pub(crate) async fn clear_attachments_of(message: ModelRef) -> Result<(), MessagesError> {
+    media_library().await?.clear(Some(message), &bucket_name()).await?;
     Ok(())
 }
 

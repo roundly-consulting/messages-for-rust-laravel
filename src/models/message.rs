@@ -107,7 +107,12 @@ impl Message {
     /// attachments' media rows point at.
     #[must_use]
     pub fn model_ref(&self) -> ModelRef {
-        ModelRef::new(<Self as laravel::model::Model>::META.morph, RefKey::Int(self.id))
+        Self::model_ref_of(self.id)
+    }
+
+    /// The reference of the message keyed `id`.
+    pub(crate) fn model_ref_of(id: i64) -> ModelRef {
+        ModelRef::new(<Self as laravel::model::Model>::META.morph, RefKey::Int(id))
     }
 
     /// Who sent it; `None` for a system notice.

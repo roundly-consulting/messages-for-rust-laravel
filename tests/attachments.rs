@@ -193,3 +193,33 @@ async fn the_bucket_follows_the_settings(app: Application) -> laravel::Result<()
     }
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn pruning_reads_keys_in_pages_never_whole_messages(app: Application) -> laravel::Result<()> {
+    storage::fake("local")?;
+    let (ada, thread) = crew().await?;
+    for body in ["one", "two", "three"] {
+        messages().to(&thread).from(ada.clone()).send(body).await?;
+    }
+    app.travel(100.days());
+    let reads = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = std::sync::Arc::clone(&reads);
+    laravel::db::listen(move |query| {
+        if query.read && query.sql.contains("messaging_messages") {
+            seen.lock().expect("lock").push(query.sql.clone());
+        }
+    });
+
+    assert_eq!(messages().prune(Some(90), None).await?, 3);
+
+    let reads = reads.lock().expect("lock").clone();
+    assert_ne!(reads.len(), 0);
+    for sql in &reads {
+        let plain = sql.replace(['`', '"'], "");
+        assert!(
+            !plain.contains("messaging_messages.*"),
+            "prune must not hydrate whole messages: {sql}"
+        );
+    }
+    Ok(())
+}
