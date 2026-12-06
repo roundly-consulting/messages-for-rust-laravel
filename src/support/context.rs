@@ -74,12 +74,12 @@ pub async fn without_context_scope<F: Future>(work: F) -> F::Output {
 }
 
 async fn resolver() -> Option<Arc<dyn ResolvesThreadContext>> {
-    if let Ok(context) = laravel::resolve::<ThreadContext>().await
+    if let Ok(context) = package_toolkit_for_rust_laravel::app::resolve::<ThreadContext>().await
         && let Some(resolver) = context.get()
     {
         return Some(resolver);
     }
-    laravel::resolve::<dyn ResolvesThreadContext>()
+    package_toolkit_for_rust_laravel::app::resolve::<dyn ResolvesThreadContext>()
         .await
         .ok()
         .map(Arc::from)

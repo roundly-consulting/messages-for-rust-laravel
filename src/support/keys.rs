@@ -1,20 +1,17 @@
 //! Host model keys. The messaging columns hold integer keys, so a reference is normalised before
-//! it is stored, compared or authorised: `"05"` and `5` are the same participant, and a key that
-//! spells no integer is refused rather than matched loosely.
+//! it is stored, compared or authorised: `"5"` and `5` are the same participant, and a key that
+//! doesn't spell an integer canonically (`"05"`, `"+5"`, `" 5"`) is refused rather than matched
+//! loosely.
 
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
 use crate::error::MessagesError;
 
-/// The integer key of `model`: an integer key, or a string of digits only.
+/// The integer key of `model`: an integer key, or a string spelling one canonically.
 pub(crate) fn key(model: &ModelRef) -> Result<i64, MessagesError> {
-    match &model.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(id) if !id.is_empty() && id.bytes().all(|byte| byte.is_ascii_digit()) => {
-            id.parse().map_err(|_| MessagesError::UnsupportedKey(model.clone()))
-        }
-        RefKey::String(_) => Err(MessagesError::UnsupportedKey(model.clone())),
-    }
+    model
+        .int_key()
+        .ok_or_else(|| MessagesError::UnsupportedKey(model.clone()))
 }
 
 /// `model` with its key as the integer it spells.
@@ -47,8 +44,10 @@ mod tests {
     use super::*;
 
     #[test]
-    fn digit_strings_are_their_integer() {
-        assert_eq!(key(&ModelRef::new("user", "05")).ok(), Some(5));
+    fn canonical_digit_strings_are_their_integer() {
+        assert_eq!(key(&ModelRef::new("user", "5")).ok(), Some(5));
+        assert!(key(&ModelRef::new("user", "05")).is_err());
+        assert!(key(&ModelRef::new("user", " 5")).is_err());
         assert_eq!(key(&ModelRef::new("user", 7)).ok(), Some(7));
         assert!(key(&ModelRef::new("user", "+5")).is_err());
         assert!(key(&ModelRef::new("user", "")).is_err());
@@ -58,7 +57,8 @@ mod tests {
 
     #[test]
     fn same_compares_normalised_keys() {
-        assert!(same(&ModelRef::new("user", "05"), &ModelRef::new("user", 5)));
+        assert!(same(&ModelRef::new("user", "5"), &ModelRef::new("user", 5)));
+        assert!(!same(&ModelRef::new("user", "05"), &ModelRef::new("user", 5)));
         assert!(!same(&ModelRef::new("user", 5), &ModelRef::new("team", 5)));
         assert!(!same(&ModelRef::new("user", "x"), &ModelRef::new("user", "x")));
     }

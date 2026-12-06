@@ -45,15 +45,15 @@ pub async fn prune(
     if let Some(id) = thread.as_deref().filter(|id| !id.is_empty()) {
         // With the trashed ones: a trashed thread's messages are still prunable. An id that names
         // no thread is refused: no thread would prune every thread.
-        let found = match id.parse::<i64>() {
-            Ok(key) => {
+        let found = match package_toolkit_for_rust_laravel::reference::parse_int_key(id) {
+            Some(key) => {
                 Thread::query()
                     .filter(laravel::db::col("messaging_threads.id").eq(key))
                     .filter(context::scope().await?)
                     .first()
                     .await?
             }
-            Err(_) => None,
+            None => None,
         };
         let Some(found) = found else {
             console.error(format!("No thread with id [{id}] exists."));

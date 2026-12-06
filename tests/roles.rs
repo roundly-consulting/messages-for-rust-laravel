@@ -282,26 +282,26 @@ async fn a_non_participant_can_never_read_or_post(app: Application) -> laravel::
 }
 
 #[laravel::test(app = common::create)]
-async fn ids_like_05_name_the_same_participant(app: Application) -> laravel::Result<()> {
+async fn only_a_canonical_string_id_names_the_participant(app: Application) -> laravel::Result<()> {
     let _ = &app;
     let (ada, bob, cy) = people().await?;
     let crew = group(&ada, &[&bob]).await?;
-    let padded = ModelRef::new(
-        bob.kind.clone(),
-        format!(
-            "0{}",
-            match bob.id {
-                package_toolkit_for_rust_laravel::reference::RefKey::Int(id) => id,
-                package_toolkit_for_rust_laravel::reference::RefKey::String(_) => 0,
-            }
-        ),
-    );
-    messages().send(&crew, Some(&padded), "it is me").await?;
-    assert_eq!(messages().unread_count(&padded, Some(&crew), None).await?, 0);
+    let id = bob.int_key().unwrap_or_default();
+    for spelling in [format!("0{id}"), format!("+{id}"), format!(" {id}")] {
+        let padded = ModelRef::new(bob.kind.clone(), spelling.as_str());
+        let refused = messages().send(&crew, Some(&padded), "it is me").await;
+        assert!(
+            matches!(refused, Err(MessagesError::UnsupportedKey(_))),
+            "{spelling}: {refused:?}"
+        );
+    }
+    let spelled = ModelRef::new(bob.kind.clone(), id.to_string().as_str());
+    messages().send(&crew, Some(&spelled), "it is me").await?;
+    assert_eq!(messages().unread_count(&spelled, Some(&crew), None).await?, 0);
     let again = messages()
         .thread(&crew)
         .participants()
-        .add(&padded, None, Some(&ada))
+        .add(&spelled, None, Some(&ada))
         .await?;
     assert_eq!(crew.participants().await?.len(), 2);
     assert_eq!(again.participant(), bob);

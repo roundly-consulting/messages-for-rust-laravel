@@ -8,6 +8,8 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 
 ### Added
 
+- `ModelRef`, `RefKey`, `RenderReference`, `async_trait` and the enum `Helpers` re-exported at the
+  crate root.
 - Direct, group and public threads between any host models, with an optional thread context
   (a team or a project) and a stable direct-thread key per pair.
 - Messages: send, reply with a quote, edit, unsend and restore; system notices; previews.
@@ -28,6 +30,10 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 
 ### Fixed
 
+- `api()` and `messages()` return an error outside an application instead of panicking.
+- A string participant key must spell its integer canonically: `"05"`, `"+5"` and `" 5"` are
+  `UnsupportedKey`, and `messages:prune --thread=05` names no thread.
+- The ownership errors no longer name a PHP method (lang lines synced from the PHP twin).
 - A broadcast, notification or host listener failing after a write committed is reported instead of
   failing the call, so a retry can't store a message twice; `MessageSent` and `ThreadCreated` still
   fire.

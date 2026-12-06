@@ -93,10 +93,11 @@ impl NewMessageNotification {
 
 /// Notifies everyone in `message`'s thread but its sender.
 pub(crate) async fn new_message(message: &Message) -> Result<(), MessagesError> {
-    let notifier: Arc<dyn NotifiesParticipants> = match laravel::resolve::<dyn NotifiesParticipants>().await {
-        Ok(notifier) => Arc::from(notifier),
-        Err(_) => return Ok(()),
-    };
+    let notifier: Arc<dyn NotifiesParticipants> =
+        match package_toolkit_for_rust_laravel::app::resolve::<dyn NotifiesParticipants>().await {
+            Ok(notifier) => Arc::from(notifier),
+            Err(_) => return Ok(()),
+        };
     // A message whose thread is gone (trashed since) notifies nobody, as the PHP relation finds
     // no thread.
     let thread = crate::models::Thread::query()

@@ -235,7 +235,9 @@ impl MessagesApi for MessagesManager {
         &self,
         resolver: Option<Arc<dyn ResolvesThreadContext>>,
     ) -> Result<(), MessagesError> {
-        laravel::resolve::<ThreadContext>().await?.set(resolver);
+        package_toolkit_for_rust_laravel::app::resolve::<ThreadContext>()
+            .await?
+            .set(resolver);
         Ok(())
     }
 

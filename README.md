@@ -31,12 +31,12 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 ```bash
 cargo add messages-for-rust-laravel
 cargo add media-library-for-rust-laravel   # its provider stores the attachments
-cargo add package-toolkit-for-rust-laravel   # async_trait and RenderReference in the docs' samples
 ```
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
-`database-sqlite`) completes the build.
+`database-sqlite`) completes the build. `ModelRef`, `RefKey`, `RenderReference`, `async_trait` and the enum `Helpers` are
+re-exported at the crate root, so the toolkit isn't needed for them.
 
 ## Usage
 
@@ -45,7 +45,7 @@ Register media-library (it stores attachments) and this provider, then talk thro
 ```rust
 use media_library_for_rust_laravel::MediaLibraryServiceProvider;
 use messages_for_rust_laravel::{Message, MessagesServiceProvider, messages};
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use messages_for_rust_laravel::ModelRef;
 
 Application::configure().with_providers(|providers| {
     providers.add(MediaLibraryServiceProvider::default().model::<Message>());

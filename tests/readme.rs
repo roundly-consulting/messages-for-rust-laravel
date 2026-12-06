@@ -3,8 +3,8 @@
 mod common;
 
 use laravel::testing::prelude::*;
+use messages_for_rust_laravel::ModelRef;
 use messages_for_rust_laravel::messages;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 #[laravel::test(app = common::create)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {

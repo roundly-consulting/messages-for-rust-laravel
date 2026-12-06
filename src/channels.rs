@@ -69,10 +69,7 @@ where
     let Some(id) = values.get("id") else {
         return Ok(false);
     };
-    if id.is_empty() || !id.bytes().all(|byte| byte.is_ascii_digit()) {
-        return Ok(false);
-    }
-    let Ok(id) = id.parse::<i64>() else {
+    let Some(id) = package_toolkit_for_rust_laravel::reference::parse_int_key(id) else {
         return Ok(false);
     };
     let Some(thread) = reads::scoped_thread(id).await? else {

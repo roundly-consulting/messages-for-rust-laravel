@@ -22,9 +22,10 @@ use crate::support::{channels, keys};
 ///
 /// # Errors
 ///
-/// When the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside an
+/// application, or when the provider isn't registered.
 pub async fn api() -> Result<Inject<dyn MessagesApi>, MessagesError> {
-    Ok(laravel::resolve::<dyn MessagesApi>().await?)
+    Ok(package_toolkit_for_rust_laravel::app::resolve::<dyn MessagesApi>().await?)
 }
 
 /// The package's entry point (the PHP `Messages` facade).

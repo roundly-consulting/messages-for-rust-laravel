@@ -47,6 +47,8 @@ pub use channels::register_channels;
 pub use config::{List, MessagesConfig, Positive, Widths};
 pub use contract::MessagesApi;
 pub use enums::{MessageType, MessagingOperation, ParticipantRole};
+/// The enum helpers (`label()`, `to_options()`) of the public enums.
+pub use enums_for_rust_laravel::Helpers;
 pub use error::{Action, MessagesError};
 pub use events::{
     MessageDeleted, MessageEdited, MessageSent, MessagingBroadcast, ParticipantJoined, ParticipantLeft,
@@ -61,7 +63,8 @@ pub use manager::MessagesManager;
 pub use media::WarmAttachmentVariants;
 pub use models::{Message, MessageFactory, Participant, ParticipantFactory, Thread, ThreadFactory};
 pub use notify::{NewMessageNotification, NewMessagePayload, NotifiesParticipants};
-pub use package_toolkit_for_rust_laravel::reference::ModelRef;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 pub use provider::MessagesServiceProvider;
 pub use support::context::{ResolvesThreadContext, ThreadContext, without_context_scope};
 pub use traits::HasMessaging;
