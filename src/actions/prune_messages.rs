@@ -67,6 +67,17 @@ impl PruneMessages {
                 let Some(last) = ids.last().copied() else {
                     break;
                 };
+                // A key at or before the cursor means the next page would repeat this one forever:
+                // Laravel Rust binds a ULID upper case, so lower-case ULIDs (PHP's `HasUlids`) all
+                // compare greater.
+                if let Some(after) = after
+                    && ids.iter().any(|id| *id <= after)
+                {
+                    return Err(laravel::Error::msg(format!(
+                        "Paging [messaging_messages] stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+                    ))
+                    .into());
+                }
                 for id in ids {
                     crate::media::clear_attachments_of(Message::model_ref_of(id)).await?;
                 }

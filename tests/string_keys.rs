@@ -252,3 +252,39 @@ async fn the_primary_key_type_setting_must_name_the_built_type() {
         "{spelled:?}"
     );
 }
+
+// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
+// lower-case message keys never moves: the prune stops with an error instead of repeating a page
+// forever.
+#[cfg(feature = "ulid-ids")]
+#[laravel::test(app = common::create)]
+async fn pruning_lower_case_ulids_stops_instead_of_looping(app: Application) -> laravel::Result<()> {
+    let ada = r(&common::person(Some("Ada")).await?);
+    let thread = messages()
+        .start("Crew")
+        .with_participants([ada.clone()])
+        .create()
+        .await?;
+    for body in ["one", "two"] {
+        let sent = messages().send(&thread, Some(&ada), body).await?;
+        laravel::db::table("messaging_messages")
+            .filter(laravel::db::col("id").eq(sent.id))
+            .update(laravel::db::values! { id: sent.id.to_string().to_ascii_lowercase() })
+            .await?;
+    }
+    app.travel(100.days());
+    let pruned = tokio::time::timeout(std::time::Duration::from_secs(30), messages().prune(Some(90), None)).await;
+    let Ok(pruned) = pruned else {
+        panic!("it repeated a page forever");
+    };
+    // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
+    // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
+    // so there it may finish.
+    if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
+        let Err(error) = pruned else {
+            panic!("the prune must stop with an error, got {pruned:?}");
+        };
+        assert!(error.to_string().contains("did not move past"), "{error}");
+    }
+    Ok(())
+}
