@@ -2,7 +2,7 @@
 //! method goes through [`messages()`](crate::messages), so a fake sees each call.
 
 use laravel::model::Model;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::data::NewMessage;
 use crate::data::NewParticipant;
@@ -11,12 +11,12 @@ use crate::error::MessagesError;
 use crate::helper::api;
 use crate::models::{Message, Participant, Thread};
 
-/// A host model that takes part in threads (a user, a team). Its key is an integer, like the
-/// messaging columns.
-pub trait HasMessaging: Model<Key = i64> + Send + Sync + 'static {
+/// A host model that takes part in threads (a user, a team). Its key is the built host key type
+/// ([`HostKey`](crate::HostKey)), like the messaging columns.
+pub trait HasMessaging: Model<Key = crate::HostKey> + Send + Sync + 'static {
     /// The model as a participant reference.
     fn messaging_ref(&self) -> ModelRef {
-        ModelRef::new(Self::META.morph, RefKey::Int(*Self::META.key.get(self)))
+        ModelRef::new(Self::META.morph, *Self::META.key.get(self))
     }
 
     /// Its current participations.

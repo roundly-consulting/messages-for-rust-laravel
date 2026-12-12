@@ -140,7 +140,7 @@ pub(crate) async fn guard(thread: &Thread) -> Result<(), MessagesError> {
 }
 
 /// Refuses a thread key outside the current context (a trashed thread still counts).
-pub(crate) async fn guard_thread_id(thread_id: i64) -> Result<(), MessagesError> {
+pub(crate) async fn guard_thread_id(thread_id: crate::MessagingId) -> Result<(), MessagesError> {
     if let Some(current) = current().await? {
         let found = Thread::query()
             .filter(col("messaging_threads.id").eq(thread_id))

@@ -281,6 +281,8 @@ async fn a_non_participant_can_never_read_or_post(app: Application) -> laravel::
     Ok(())
 }
 
+// Integer spellings; tests/string_keys.rs covers UUID and ULID keys.
+#[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
 #[laravel::test(app = common::create)]
 async fn only_a_canonical_string_id_names_the_participant(app: Application) -> laravel::Result<()> {
     let _ = &app;

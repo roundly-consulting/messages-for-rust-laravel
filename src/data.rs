@@ -73,7 +73,7 @@ pub struct NewMessage {
     /// Extra meta (a notice's replacements).
     pub meta: Map<String, Value>,
     /// The message it replies to.
-    pub parent_message_id: Option<i64>,
+    pub parent_message_id: Option<crate::MessagingId>,
     /// Draft upload tokens to bind as attachments.
     pub attachments: Vec<String>,
     /// Files to store as attachments (owner and bucket are set by the package).
@@ -175,7 +175,7 @@ pub struct Prune {
     /// Delete messages older than this many days (at least 1).
     pub days: i64,
     /// Only in this thread.
-    pub thread_id: Option<i64>,
+    pub thread_id: Option<crate::MessagingId>,
 }
 
 /// One page of a thread list or of a thread's messages.

@@ -1,7 +1,7 @@
 use laravel::db::{self, Condition, Json, col};
 use laravel::model::{BelongsTo, Changes, Faker, Hooks, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::{Map, Value};
 
 use crate::enums::MessageType;
@@ -15,13 +15,13 @@ use crate::support::{keys, preview, time};
 #[model(table = "messaging_messages", morph = "messaging_message", hooks)]
 pub struct Message {
     /// The key.
-    pub id: i64,
+    pub id: crate::MessagingId,
     /// The thread.
-    pub thread_id: i64,
+    pub thread_id: crate::MessagingId,
     /// The sender's morph name; `None` for a system notice.
     pub sender_type: Option<String>,
     /// The sender's key.
-    pub sender_id: Option<i64>,
+    pub sender_id: Option<crate::HostKey>,
     /// The body (a translation key for a system notice).
     pub message: String,
     /// When it was sent.
@@ -31,7 +31,7 @@ pub struct Message {
     /// When it was unsent.
     pub deleted_at: Option<Timestamp>,
     /// The message it replies to.
-    pub parent_message_id: Option<i64>,
+    pub parent_message_id: Option<crate::MessagingId>,
     /// Text or system.
     #[default]
     #[column("type")]
@@ -59,7 +59,7 @@ impl Message {
 
     /// The messages of `thread`.
     #[must_use]
-    pub fn in_thread(thread: i64) -> Condition {
+    pub fn in_thread(thread: crate::MessagingId) -> Condition {
         col("messaging_messages.thread_id").eq(thread)
     }
 
@@ -111,8 +111,8 @@ impl Message {
     }
 
     /// The reference of the message keyed `id`.
-    pub(crate) fn model_ref_of(id: i64) -> ModelRef {
-        ModelRef::new(<Self as laravel::model::Model>::META.morph, RefKey::Int(id))
+    pub(crate) fn model_ref_of(id: crate::MessagingId) -> ModelRef {
+        ModelRef::new(<Self as laravel::model::Model>::META.morph, id)
     }
 
     /// Who sent it; `None` for a system notice.
@@ -245,18 +245,20 @@ impl MessageFactory {
             message
                 .kind(MessageType::System)
                 .sender_type(None::<String>)
-                .sender_id(None::<i64>)
+                .sender_id(None::<crate::HostKey>)
         })
     }
 }
 
 // A factory is test tooling: a string key here is a mistake in the test, not host input.
 #[allow(clippy::panic)]
-pub(crate) fn parts(reference: &ModelRef) -> (String, i64) {
+pub(crate) fn parts(reference: &ModelRef) -> (String, crate::HostKey) {
     let Ok(id) = keys::key(reference) else {
         panic!(
-            "the messaging columns hold integer keys; [{}] has the key [{}]",
-            reference.kind, reference.id
+            "the messaging columns hold {} keys; [{}] has the key [{}]",
+            keys::host_key_type(),
+            reference.kind,
+            reference.id
         )
     };
     (reference.kind.clone(), id)

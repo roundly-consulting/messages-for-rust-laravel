@@ -92,17 +92,17 @@ async fn store(
 }
 
 /// Locks the thread's row until the transaction ends.
-pub(crate) async fn lock(thread_id: i64) -> Result<(), MessagesError> {
+pub(crate) async fn lock(thread_id: crate::MessagingId) -> Result<(), MessagesError> {
     db::table("messaging_threads")
         .filter(col("id").eq(thread_id))
         .lock_for_update()
-        .value::<i64>("id")
+        .value::<crate::MessagingId>("id")
         .await?;
     Ok(())
 }
 
 /// Stamps the thread's `last_activity_at` (and `updated_at`), without model events.
-pub(crate) async fn touch(thread_id: i64) -> Result<(), MessagesError> {
+pub(crate) async fn touch(thread_id: crate::MessagingId) -> Result<(), MessagesError> {
     let now = time::now();
     db::table("messaging_threads")
         .filter(col("id").eq(thread_id))
@@ -112,7 +112,7 @@ pub(crate) async fn touch(thread_id: i64) -> Result<(), MessagesError> {
 }
 
 /// The quote snapshot of the parent `parent` in `thread`.
-async fn quote(thread: &Thread, parent: i64) -> Result<Value, MessagesError> {
+async fn quote(thread: &Thread, parent: crate::MessagingId) -> Result<Value, MessagesError> {
     let Some(parent) = Message::query().find(parent).await? else {
         return Err(MessagesError::ReplyAcrossThreads);
     };

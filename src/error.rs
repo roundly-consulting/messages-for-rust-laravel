@@ -97,12 +97,12 @@ pub enum MessagesError {
     /// `ParticipationException::inAnotherThread()`: a participant row of another thread.
     #[error("{}", line("scope.participant-in-another-thread", &[("participant", &.0.to_string())]))]
     #[status(422)]
-    ParticipantInAnotherThread(i64),
+    ParticipantInAnotherThread(crate::MessagingId),
 
     /// `ParticipationException::threadMissing()`: the participant's thread is gone.
     #[error("{}", line("participation.thread-missing", &[("participant", &.0.to_string())]))]
     #[status(404)]
-    ThreadMissing(i64),
+    ThreadMissing(crate::MessagingId),
 
     /// `UnauthorizedMessagingAction::for()`.
     #[error("{}", line("permissions.unauthorized", &[("actor", &name(actor)), ("action", &phrase(action.key()))]))]
@@ -135,7 +135,7 @@ pub enum MessagesError {
     /// `MessageException::notInThread()`: a message of another thread.
     #[error("{}", line("scope.message-in-another-thread", &[("message", &.0.to_string())]))]
     #[status(422)]
-    MessageInAnotherThread(i64),
+    MessageInAnotherThread(crate::MessagingId),
 
     /// `MessageException::replyAcrossThreads()`: the parent is missing or in another thread.
     #[error("{}", line("reply.cross-thread", &[]))]
@@ -145,7 +145,7 @@ pub enum MessagesError {
     /// `MessageException::alreadyDeleted()`: an unsent message can't change.
     #[error("Message [{0}] has been deleted and can no longer be modified.")]
     #[status(409)]
-    AlreadyDeleted(i64),
+    AlreadyDeleted(crate::MessagingId),
 
     /// `MessageException::attachmentIsNotAnImage()`.
     #[error("A preview URL can only be generated for an image attachment.")]
@@ -155,7 +155,7 @@ pub enum MessagesError {
     /// `ThreadContextException::outsideCurrentContext()`: the thread belongs to another context.
     #[error("{}", line("context.outside-current", &[("thread", &.0.to_string())]))]
     #[status(403)]
-    OutsideCurrentContext(i64),
+    OutsideCurrentContext(crate::MessagingId),
 
     /// `ThreadContextException::mismatch()`: a thread started for a context other than the
     /// current one.
@@ -168,16 +168,16 @@ pub enum MessagesError {
     #[status(422)]
     InvalidPruneWindow(i64),
 
-    /// A host model reference whose key isn't an integer: the messaging columns hold integer
-    /// keys (`MESSAGES_KEY_TYPE=bigint`).
-    #[error("Only integer model keys are supported, [{}#{}] given.", .0.kind, .0.id)]
+    /// A host model reference whose key isn't the type the messaging columns hold
+    /// (`MESSAGES_KEY_TYPE`, the build's [`HostKey`](crate::HostKey)) in its canonical spelling.
+    #[error("Only {} model keys are supported, [{}#{}] given.", crate::support::keys::described(), .0.kind, .0.id)]
     #[status(422)]
     UnsupportedKey(ModelRef),
 
     /// A thread, message or participant that isn't stored.
     #[error("No {0} with the key [{1}] exists.")]
     #[status(404)]
-    Missing(&'static str, i64),
+    Missing(&'static str, crate::MessagingId),
 
     /// Media-library refused an attachment (a bad draft token, a type or size the bucket
     /// refuses). Responds 422: the status derive can't forward media-library's own status.

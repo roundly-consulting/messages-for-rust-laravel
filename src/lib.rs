@@ -67,6 +67,7 @@ pub use package_toolkit_for_rust_laravel::async_trait;
 pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 pub use provider::MessagesServiceProvider;
 pub use support::context::{ResolvesThreadContext, ThreadContext, without_context_scope};
+pub use support::keys::{HostKey, MessagingId, host_key_type, primary_key_type};
 pub use traits::HasMessaging;
 
 /// The translation namespace: `messages::messages.preview.deleted`.

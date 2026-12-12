@@ -1,7 +1,7 @@
 use laravel::db::{self, Condition, col};
 use laravel::model::{BelongsTo, Faker, IntoCreate, create, factory, model};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::enums::ParticipantRole;
 use crate::error::MessagesError;
@@ -15,13 +15,13 @@ use crate::support::keys;
 #[model(table = "messaging_participants", morph = "messaging_participant")]
 pub struct Participant {
     /// The key.
-    pub id: i64,
+    pub id: crate::MessagingId,
     /// The thread.
-    pub thread_id: i64,
+    pub thread_id: crate::MessagingId,
     /// The participating model's morph name.
     pub participant_type: String,
     /// The participating model's key.
-    pub participant_id: i64,
+    pub participant_id: crate::HostKey,
     /// When it last marked the thread read.
     pub read_at: Option<Timestamp>,
     /// When it joined.
@@ -31,7 +31,7 @@ pub struct Participant {
     /// When it left.
     pub deleted_at: Option<Timestamp>,
     /// The newest message when it last marked the thread read.
-    pub last_read_message_id: Option<i64>,
+    pub last_read_message_id: Option<crate::MessagingId>,
     /// Its role; `None` in a direct thread.
     pub role: Option<ParticipantRole>,
 
@@ -55,7 +55,7 @@ impl Participant {
 
     /// The participants of `thread`.
     #[must_use]
-    pub fn in_thread(thread: i64) -> Condition {
+    pub fn in_thread(thread: crate::MessagingId) -> Condition {
         col("messaging_participants.thread_id").eq(thread)
     }
 
@@ -102,7 +102,7 @@ impl Participant {
     /// The participating model.
     #[must_use]
     pub fn participant(&self) -> ModelRef {
-        ModelRef::new(self.participant_type.clone(), RefKey::Int(self.participant_id))
+        ModelRef::new(self.participant_type.clone(), self.participant_id)
     }
 
     /// Whether it left.
@@ -157,7 +157,7 @@ impl ParticipantFactory {
         create!(Participant {
             thread: Thread::factory(),
             participant_type: "user",
-            participant_id: fake.number(1_i64..=1_000_000),
+            participant_id: keys::fake_host_key(fake),
         })
     }
 
@@ -194,6 +194,10 @@ impl ParticipantFactory {
     /// Never read.
     #[must_use]
     pub fn unread(self) -> Self {
-        self.state(|participant, _| participant.read_at(None::<Timestamp>).last_read_message_id(None::<i64>))
+        self.state(|participant, _| {
+            participant
+                .read_at(None::<Timestamp>)
+                .last_read_message_id(None::<crate::MessagingId>)
+        })
     }
 }

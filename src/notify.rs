@@ -54,13 +54,13 @@ pub struct NewMessageNotification {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 pub struct NewMessagePayload {
     /// The message.
-    pub message_id: i64,
+    pub message_id: crate::MessagingId,
     /// Its thread.
-    pub thread_id: i64,
+    pub thread_id: crate::MessagingId,
     /// Its preview.
     pub preview: String,
     /// The sender's key; `None` for a system notice.
-    pub sender_id: Option<i64>,
+    pub sender_id: Option<crate::HostKey>,
     /// The sender's type (the basename of its morph name).
     pub sender_type: Option<String>,
 }

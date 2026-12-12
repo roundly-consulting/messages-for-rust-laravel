@@ -5,7 +5,8 @@ mod common;
 use std::sync::Arc;
 
 use messages_for_rust_laravel::{
-    MessagesConfig, MessagesServiceProvider, ModelRef, NewMessageNotification, NotifiesParticipants,
+    MessagesConfig, MessagesServiceProvider, ModelRef, NewMessageNotification, NotifiesParticipants, host_key_type,
+    primary_key_type,
 };
 use package_toolkit_for_rust_laravel::async_trait;
 
@@ -16,9 +17,16 @@ async fn the_defaults_boot() {
 
 #[laravel::test]
 async fn an_invalid_setting_stops_the_boot() {
+    // A key type other than the one this build stores.
+    let other = |built: &str| match built {
+        "bigint" => "uuid",
+        "uuid" => "ulid",
+        _ => "bigint",
+    };
     for (key, value) in [
-        ("MESSAGES_KEY_TYPE", "uuid"),
-        ("MESSAGES_PRIMARY_KEY_TYPE", "ulid"),
+        ("MESSAGES_KEY_TYPE", other(host_key_type())),
+        ("MESSAGES_PRIMARY_KEY_TYPE", other(primary_key_type())),
+        ("MESSAGES_KEY_TYPE", "uiid"),
         ("MESSAGES_MEDIA_VISIBILITY", "privat"),
     ] {
         let booted = common::configure().with_env(key, value).create().boot().await;
@@ -122,5 +130,9 @@ fn the_settings_read_outside_an_application() {
     assert_eq!(config.prune_days(), 90);
     assert!(config.permissions);
     assert!(!config.broadcasting);
-    assert!(config.validate().is_ok());
+    // The defaults name `bigint`: they validate in the integer build only.
+    assert_eq!(
+        config.validate().is_ok(),
+        host_key_type() == "bigint" && primary_key_type() == "bigint"
+    );
 }

@@ -8,6 +8,10 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 
 ### Added
 
+- UUID and ULID keys, the PHP twin's two key-type settings as features: `uuid-keys` / `ulid-keys`
+  (senders, participants, contexts; `HostKey`) and `uuid-ids` / `ulid-ids` (threads, messages,
+  participants; `MessagingId`). Each `MESSAGES_*KEY_TYPE` must name the built type; a host key of
+  another type or spelling is `UnsupportedKey`.
 - `ModelRef`, `RefKey`, `RenderReference`, `async_trait` and the enum `Helpers` re-exported at the
   crate root.
 - Direct, group and public threads between any host models, with an optional thread context

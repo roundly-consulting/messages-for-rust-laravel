@@ -24,12 +24,13 @@ pub struct MessagesConfig {
     #[env("MESSAGES_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the sender, participant and context columns (`MESSAGES_KEY_TYPE`): only
-    /// `bigint` is supported.
+    /// The key type of the sender, participant and context columns (`MESSAGES_KEY_TYPE`): the type
+    /// this build stores (`bigint`, or `uuid` / `ulid` with the `uuid-keys` / `ulid-keys` feature).
     #[env("MESSAGES_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
-    /// The key type of the package's own tables (`MESSAGES_PRIMARY_KEY_TYPE`): only `bigint`.
+    /// The key type of the package's own tables (`MESSAGES_PRIMARY_KEY_TYPE`): the type this build
+    /// stores (`bigint`, or `uuid` / `ulid` with the `uuid-ids` / `ulid-ids` feature).
     #[env("MESSAGES_PRIMARY_KEY_TYPE", default = "bigint")]
     pub primary_key_type: String,
 
@@ -211,14 +212,15 @@ impl MessagesConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: a key type other than `bigint`, a visibility other than `private` or
-    /// `public`, or a blank bucket.
+    /// The first problem: a key type other than the one this build stores, a visibility other
+    /// than `private` or `public`, or a blank bucket.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ensure_one_of("messages.key_type", or_default(&self.key_type, "bigint"), &["bigint"])?;
-        ensure_one_of(
+        key_type("messages.key_type", &self.key_type, crate::host_key_type(), "keys")?;
+        key_type(
             "messages.primary_key_type",
-            or_default(&self.primary_key_type, "bigint"),
-            &["bigint"],
+            &self.primary_key_type,
+            crate::primary_key_type(),
+            "ids",
         )?;
         ensure_one_of(
             "messages.media.visibility",
@@ -313,6 +315,26 @@ impl MessagesConfig {
             ModelEvent::Deleted => or_default(&self.message_deleted_event, "messaging.message.unsent"),
         }
     }
+}
+
+/// A key-type setting (PHP `KeyType::fromConfig`: trimmed, any case, blank = `bigint`), which must
+/// be the type this build stores.
+fn key_type(key: &str, value: &str, built: &str, axis: &str) -> Result<(), ConfigError> {
+    let named = or_default(value, "bigint").to_ascii_lowercase();
+    ensure_one_of(key, &named, &["bigint", "uuid", "ulid"])?;
+    if named == built {
+        return Ok(());
+    }
+    let hint = if named == "bigint" {
+        format!("turn the `uuid-{axis}` / `ulid-{axis}` feature off for bigint")
+    } else {
+        format!("enable the `{named}-{axis}` feature for {named}")
+    };
+    Err(ConfigError::invalid(
+        key,
+        value,
+        format!("expected {built}, the type this build stores ({hint})"),
+    ))
 }
 
 fn or_default<'a>(value: &'a str, default: &'a str) -> &'a str {

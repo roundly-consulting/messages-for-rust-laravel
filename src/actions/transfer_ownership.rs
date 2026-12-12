@@ -41,7 +41,11 @@ impl TransferOwnership {
     }
 }
 
-async fn transfer(thread_id: i64, current: &ModelRef, next: &ModelRef) -> Result<Participant, MessagesError> {
+async fn transfer(
+    thread_id: crate::MessagingId,
+    current: &ModelRef,
+    next: &ModelRef,
+) -> Result<Participant, MessagesError> {
     lock(thread_id).await?;
     let mut owner = participant(thread_id, current).await?;
     let mut successor = participant(thread_id, next).await?;
@@ -62,7 +66,7 @@ async fn transfer(thread_id: i64, current: &ModelRef, next: &ModelRef) -> Result
     Ok(successor)
 }
 
-async fn participant(thread_id: i64, model: &ModelRef) -> Result<Participant, MessagesError> {
+async fn participant(thread_id: crate::MessagingId, model: &ModelRef) -> Result<Participant, MessagesError> {
     reads::participation(thread_id, model)
         .await?
         .ok_or_else(|| MessagesError::NotAParticipant(model.clone()))

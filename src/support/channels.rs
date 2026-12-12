@@ -40,7 +40,7 @@ pub(crate) fn thread_templates(config: &MessagesConfig) -> Vec<String> {
 }
 
 /// The thread's channels, without duplicates.
-pub(crate) fn thread(id: i64) -> Vec<String> {
+pub(crate) fn thread(id: crate::MessagingId) -> Vec<String> {
     let mut channels: Vec<String> = Vec::new();
     for template in thread_templates(&MessagesConfig::current()) {
         let channel = template.replace("{id}", &id.to_string());

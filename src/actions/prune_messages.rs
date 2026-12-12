@@ -1,5 +1,4 @@
 use laravel::db::{self, col};
-use laravel::stream::TryStreamExt as _;
 use laravel::time::ToSpan as _;
 
 use crate::config::MessagesConfig;
@@ -49,16 +48,32 @@ impl PruneMessages {
             }
         };
         // Keys only, a page at a time (the PHP `each()` + `distinct()->pluck()`): a first prune of
-        // a large table never holds every message in memory.
+        // a large table never holds every message in memory. Keyset pages on the key itself: the
+        // framework's `chunk_by_id` reads integer keys only, and UUID v7 / ULID keys are
+        // time-ordered too.
         if MessagesConfig::current().cleanup_on_force_delete {
-            let mut pages = query().select([col("id")]).chunk_by_id::<(i64,)>(PAGE, "id");
-            while let Some(page) = pages.try_next().await? {
-                for (id,) in page {
+            let mut after: Option<crate::MessagingId> = None;
+            loop {
+                let page = match after {
+                    Some(last) => query().filter(col("messaging_messages.id").gt(last)),
+                    None => query(),
+                };
+                let ids: Vec<crate::MessagingId> = page
+                    .select([col("messaging_messages.id")])
+                    .order_by(col("messaging_messages.id").asc())
+                    .limit(PAGE)
+                    .pluck("id")
+                    .await?;
+                let Some(last) = ids.last().copied() else {
+                    break;
+                };
+                for id in ids {
                     crate::media::clear_attachments_of(Message::model_ref_of(id)).await?;
                 }
+                after = Some(last);
             }
         }
-        let thread_ids: Vec<i64> = query()
+        let thread_ids: Vec<crate::MessagingId> = query()
             .select([col("messaging_messages.thread_id")])
             .distinct()
             .pluck("thread_id")

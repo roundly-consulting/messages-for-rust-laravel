@@ -2,6 +2,14 @@
 //! (direct keys, channel names, broadcasts, resources, read receipts, unread counts, the
 //! notification payload and error messages).
 
+// The PHP scenario is integer-keyed: these run in the default build only.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-ids",
+    feature = "ulid-ids"
+)))]
+
 mod common;
 
 use std::sync::{LazyLock, Mutex};

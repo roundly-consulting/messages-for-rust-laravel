@@ -1,7 +1,7 @@
 use laravel::db::{self, Condition, Expr, col};
 use laravel::model::{Faker, IntoCreate, create, factory, model, update};
 use laravel::time::Timestamp;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use sha2::{Digest, Sha256};
 
 use crate::enums::ParticipantRole;
@@ -16,7 +16,7 @@ use crate::support::{keys, preview, reads};
 #[model(table = "messaging_threads", morph = "messaging_thread")]
 pub struct Thread {
     /// The key.
-    pub id: i64,
+    pub id: crate::MessagingId,
     /// The name; `None` for a direct thread.
     pub name: Option<String>,
     /// Whether anyone can see it.
@@ -41,11 +41,11 @@ pub struct Thread {
     /// A direct thread's pair key (see [`Thread::direct_key_for`]).
     pub direct_key: Option<String>,
     /// The newest kept message, kept up to date by the package.
-    pub last_message_id: Option<i64>,
+    pub last_message_id: Option<crate::MessagingId>,
     /// The context's morph name.
     pub context_type: Option<String>,
     /// The context's key.
-    pub context_id: Option<i64>,
+    pub context_id: Option<crate::HostKey>,
 }
 
 fn of_participant(participant: &ModelRef) -> Result<Condition, MessagesError> {
@@ -162,7 +162,7 @@ impl Thread {
     /// This thread as a host-model reference (`messaging_thread`, its key).
     #[must_use]
     pub fn model_ref(&self) -> ModelRef {
-        ModelRef::new(<Self as laravel::model::Model>::META.morph, RefKey::Int(self.id))
+        ModelRef::new(<Self as laravel::model::Model>::META.morph, self.id)
     }
 
     /// Its context, when it has one.

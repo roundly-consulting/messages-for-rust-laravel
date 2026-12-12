@@ -8,7 +8,7 @@ use laravel::broadcast::Channels;
 use laravel::config::Config;
 use laravel::model::Model;
 use laravel::routing::Params;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::config::MessagesConfig;
 use crate::support::{channels, reads};
@@ -24,7 +24,7 @@ use crate::support::{channels, reads};
 /// # #[model]
 /// # #[derive(Authenticatable)]
 /// # pub struct User {
-/// #     pub id: i64,
+/// #     pub id: messages_for_rust_laravel::HostKey,
 /// #     #[serde(skip)]
 /// #     pub password: laravel::hash::PasswordHash,
 /// #     #[serde(skip)]
@@ -41,7 +41,7 @@ use crate::support::{channels, reads};
 /// `routing.channels(…)` closure.
 pub fn register_channels<U>(config: &Config) -> impl FnOnce(&mut Channels) + Send + 'static
 where
-    U: Authenticatable + Model<Key = i64> + Clone + Send + Sync + 'static,
+    U: Authenticatable + Model<Key = crate::HostKey> + Clone + Send + Sync + 'static,
 {
     let config = MessagesConfig::from_config(config);
     move |registry: &mut Channels| {
@@ -55,8 +55,8 @@ where
     }
 }
 
-fn reference<U: Model<Key = i64>>(user: &U) -> ModelRef {
-    ModelRef::new(U::META.morph, RefKey::Int(*U::META.key.get(user)))
+fn reference<U: Model<Key = crate::HostKey>>(user: &U) -> ModelRef {
+    ModelRef::new(U::META.morph, *U::META.key.get(user))
 }
 
 async fn participates<U>(
@@ -64,12 +64,12 @@ async fn participates<U>(
     user: Authenticated<U>,
 ) -> laravel::Result<bool>
 where
-    U: Authenticatable + Model<Key = i64> + Clone + Send + Sync + 'static,
+    U: Authenticatable + Model<Key = crate::HostKey> + Clone + Send + Sync + 'static,
 {
     let Some(id) = values.get("id") else {
         return Ok(false);
     };
-    let Some(id) = package_toolkit_for_rust_laravel::reference::parse_int_key(id) else {
+    let Some(id) = crate::support::keys::row_id(id) else {
         return Ok(false);
     };
     let Some(thread) = reads::scoped_thread(id).await? else {
@@ -80,7 +80,7 @@ where
 
 async fn is_own_channel<U>(Params(values): Params<HashMap<String, String>>, user: Authenticated<U>) -> bool
 where
-    U: Authenticatable + Model<Key = i64> + Clone + Send + Sync + 'static,
+    U: Authenticatable + Model<Key = crate::HostKey> + Clone + Send + Sync + 'static,
 {
     let config = crate::MessagesConfig::current();
     let mut filled = config.thread_per_participant_channel().to_owned();

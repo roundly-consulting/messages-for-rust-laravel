@@ -9,7 +9,7 @@ use crate::support::context;
 
 /// `participant`'s current participation in `thread_id`.
 pub(crate) async fn participation(
-    thread_id: i64,
+    thread_id: crate::MessagingId,
     participant: &ModelRef,
 ) -> Result<Option<Participant>, MessagesError> {
     Ok(Participant::query()
@@ -22,13 +22,13 @@ pub(crate) async fn participation(
 }
 
 /// Whether `participant` currently takes part in `thread_id`.
-pub(crate) async fn participates(thread_id: i64, participant: &ModelRef) -> Result<bool, MessagesError> {
+pub(crate) async fn participates(thread_id: crate::MessagingId, participant: &ModelRef) -> Result<bool, MessagesError> {
     Ok(participation(thread_id, participant).await?.is_some())
 }
 
 /// The thread `thread_id` as the package sees it: kept, and in the current context (the PHP
 /// `$message->thread` relation, under the soft-delete and context scopes).
-pub(crate) async fn scoped_thread(thread_id: i64) -> Result<Option<Thread>, MessagesError> {
+pub(crate) async fn scoped_thread(thread_id: crate::MessagingId) -> Result<Option<Thread>, MessagesError> {
     Ok(Thread::query()
         .filter(col("messaging_threads.id").eq(thread_id))
         .filter(Thread::kept())
@@ -38,7 +38,9 @@ pub(crate) async fn scoped_thread(thread_id: i64) -> Result<Option<Thread>, Mess
 }
 
 /// The newest message of `thread_id` that isn't unsent, by `(created_at, id)`.
-pub(crate) async fn newest_message_id(thread_id: i64) -> Result<Option<i64>, MessagesError> {
+pub(crate) async fn newest_message_id(
+    thread_id: crate::MessagingId,
+) -> Result<Option<crate::MessagingId>, MessagesError> {
     Ok(Message::query()
         .filter(Message::in_thread(thread_id))
         .filter(Message::kept())
@@ -52,7 +54,7 @@ pub(crate) async fn newest_message_id(thread_id: i64) -> Result<Option<i64>, Mes
 /// `in_context`, or everywhere; always within the current thread context.
 pub(crate) async fn unread_count(
     participant: &ModelRef,
-    thread_id: Option<i64>,
+    thread_id: Option<crate::MessagingId>,
     in_context: Option<&ModelRef>,
 ) -> Result<u64, MessagesError> {
     let mut threads = db::table("messaging_threads")

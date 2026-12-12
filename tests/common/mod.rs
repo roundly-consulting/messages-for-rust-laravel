@@ -14,7 +14,7 @@ use laravel::hash::PasswordHash;
 use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use media_library_for_rust_laravel::MediaLibraryServiceProvider;
-use messages_for_rust_laravel::{HasMessaging, Message, MessagesApi, MessagesFake, MessagesServiceProvider};
+use messages_for_rust_laravel::{HasMessaging, HostKey, Message, MessagesApi, MessagesFake, MessagesServiceProvider};
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, RenderReference};
 use serde_json::{Value, json};
@@ -23,9 +23,15 @@ laravel::db::migrations!(pub fn fixture_migrations = "tests/migrations");
 
 pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
 
+/// A reference key as the build's host key type.
+pub fn host_key(id: &RefKey) -> Option<HostKey> {
+    id.to_string().parse().ok()
+}
+
+// The fixtures' keys follow the build's host key type, so the suite runs in every build.
 #[model(table = "people", morph = "ContractPerson")]
 pub struct Person {
-    pub id: i64,
+    pub id: HostKey,
     pub name: Option<String>,
 }
 
@@ -35,7 +41,7 @@ impl HasMessaging for Person {}
 #[model(table = "people", morph = "ContractPerson")]
 #[derive(Authenticatable)]
 pub struct Login {
-    pub id: i64,
+    pub id: HostKey,
     #[auth(username)]
     pub name: Option<String>,
     #[serde(skip)]
@@ -46,7 +52,7 @@ pub struct Login {
 
 #[model(table = "companies", morph = "Company")]
 pub struct Company {
-    pub id: i64,
+    pub id: HostKey,
 }
 
 /// Renders participants as `{id, type, name}` (the PHP fixture's `participateAs()`), anything
@@ -60,15 +66,14 @@ impl RenderReference for PeopleRenderer {
         let mut rendered = Vec::new();
         for reference in references {
             if role == "messages.participant" && reference.kind == "ContractPerson" {
-                let id = match reference.id {
-                    RefKey::Int(id) => id,
-                    RefKey::String(ref id) => id.parse().unwrap_or_default(),
+                let name = match host_key(&reference.id) {
+                    Some(id) => Person::query()
+                        .filter(col("id").eq(id))
+                        .first()
+                        .await?
+                        .and_then(|person| person.name),
+                    None => None,
                 };
-                let name = Person::query()
-                    .filter(col("id").eq(id))
-                    .first()
-                    .await?
-                    .and_then(|person| person.name);
                 rendered.push(json!({ "id": reference.id, "type": reference.kind, "name": name }));
             } else {
                 rendered.push(json!({ "id": reference.id, "type": reference.kind }));
@@ -90,6 +95,15 @@ pub fn environment(envs: &[(&str, &str)]) -> Vec<(String, String)> {
             std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned()),
         ),
         ("QUEUE_CONNECTION".to_owned(), "sync".to_owned()),
+        // The key types this build stores (the features pick them).
+        (
+            "MESSAGES_KEY_TYPE".to_owned(),
+            messages_for_rust_laravel::host_key_type().to_owned(),
+        ),
+        (
+            "MESSAGES_PRIMARY_KEY_TYPE".to_owned(),
+            messages_for_rust_laravel::primary_key_type().to_owned(),
+        ),
     ];
     all.extend(envs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
     all
@@ -129,8 +143,12 @@ pub fn faked(app: &Application) -> Arc<MessagesFake> {
     fake
 }
 
-pub fn r<M: laravel::model::Model<Key = i64>>(model: &M) -> ModelRef {
-    ModelRef::new(M::META.morph, *M::META.key.get(model))
+pub fn r<M>(model: &M) -> ModelRef
+where
+    M: laravel::model::Model,
+    M::Key: Into<RefKey>,
+{
+    ModelRef::of(model)
 }
 
 pub async fn person(name: Option<&str>) -> laravel::Result<Person> {

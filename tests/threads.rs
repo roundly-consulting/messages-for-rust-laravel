@@ -85,7 +85,7 @@ async fn sending_counts_unread_until_read(app: Application) -> laravel::Result<(
     let events = event::fake().only::<MessageSent>().only::<ThreadRead>();
 
     let first = messages().send(&thread, Some(&ada), "one").await?;
-    messages().send(&thread, Some(&ada), "two").await?;
+    let second = messages().send(&thread, Some(&ada), "two").await?;
     events.assert_dispatched_times::<MessageSent>(2);
     assert_eq!(messages().unread_count(&bob, Some(&thread), None).await?, 2);
     assert_eq!(messages().unread_count(&ada, Some(&thread), None).await?, 0);
@@ -100,7 +100,7 @@ async fn sending_counts_unread_until_read(app: Application) -> laravel::Result<(
     assert_eq!(thread.seen_by(&first).await?.len(), 1);
 
     let latest = fresh(&thread).await?.latest_message().await?.map(|message| message.id);
-    assert_eq!(latest, Some(first.id + 1));
+    assert_eq!(latest, Some(second.id));
     Ok(())
 }
 
@@ -194,7 +194,7 @@ async fn inboxes_list_the_participants_threads_newest_first(app: Application) ->
         .await?;
 
     let inbox = messages().inbox_for(&ada, Listing::default()).await?;
-    let ids: Vec<i64> = inbox.items().iter().map(|thread| thread.id).collect();
+    let ids: Vec<messages_for_rust_laravel::MessagingId> = inbox.items().iter().map(|thread| thread.id).collect();
     assert_eq!(ids, vec![newer.id, older.id]);
 
     let paged = messages()

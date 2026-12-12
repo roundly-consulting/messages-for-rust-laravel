@@ -32,6 +32,12 @@ mysql = [
     "package-toolkit-for-rust-laravel/mysql",
     "media-library-for-rust-laravel/mysql",
 ]
+## Senders, participants and contexts keyed by UUID / ULID (`MESSAGES_KEY_TYPE`).
+uuid-keys = []
+ulid-keys = []
+## Threads, messages and participants keyed by version 7 UUID / ULID (`MESSAGES_PRIMARY_KEY_TYPE`).
+uuid-ids = []
+ulid-ids = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

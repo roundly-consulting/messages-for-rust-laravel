@@ -22,7 +22,7 @@ pub(crate) async fn render(participant: &ModelRef) -> Result<Value, MessagesErro
     Ok(reference::render_one(PARTICIPANT_ROLE, participant).await?)
 }
 
-fn on_thread(template: &str, thread_id: i64) -> Vec<String> {
+fn on_thread(template: &str, thread_id: crate::MessagingId) -> Vec<String> {
     vec![template.replace("{id}", &thread_id.to_string())]
 }
 
