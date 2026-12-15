@@ -327,3 +327,20 @@ async fn the_data_builders_start_threads_too(app: Application) -> laravel::Resul
     assert_eq!(api.role_of(&named, &ada).await?, named.role_of(&ada).await?);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_held_thread_reads_its_latest_message_from_the_database(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = r(&common::person(Some("Ada")).await?);
+    let crew = messages()
+        .start("Crew")
+        .with_participants([ada.clone()])
+        .create()
+        .await?;
+    messages().send(&crew, Some(&ada), "One").await?;
+    let last = messages().send(&crew, Some(&ada), "Two").await?;
+    let latest = crew.latest_message().await?.expect("the latest message");
+    assert_eq!(latest.id, last.id);
+    assert_eq!(crew.latest_message_preview().await?.as_deref(), Some("Two"));
+    Ok(())
+}

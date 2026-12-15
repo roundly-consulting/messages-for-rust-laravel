@@ -266,7 +266,13 @@ impl Thread {
     ///
     /// A database error.
     pub async fn latest_message(&self) -> Result<Option<Message>, MessagesError> {
-        match self.last_message_id {
+        // The stored pointer, not this instance's: a send moves it in the database, and the
+        // caller's thread was loaded before (PHP catches the caller's instance up instead).
+        let pointer: Option<Option<crate::MessagingId>> = laravel::db::table("messaging_threads")
+            .filter(laravel::db::col("id").eq(self.id))
+            .value("last_message_id")
+            .await?;
+        match pointer.flatten() {
             Some(id) => Ok(Message::query().find(id).await?),
             None => Ok(None),
         }
