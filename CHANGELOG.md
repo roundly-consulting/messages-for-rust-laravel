@@ -52,7 +52,8 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
   whose retry would skip the notice.
 - Host references rendered by the default renderer carry the morph name's basename (`User`, never
   `App\\Models\\User`) in resources, broadcasts and system-notice meta, like PHP's
-  `class_basename`; a host renderer's own `type` is kept.
+  `class_basename` (the toolkit's `reference::class_basename`, so `/` separates too); a host renderer's
+  own `type` is kept.
 - `Thread::latest_message()` and `latest_message_preview()` read the stored pointer, so a thread
   held before a send sees the new message.
 - On MySQL and MariaDB the newest-message lookup under the thread lock reads with a shared lock,

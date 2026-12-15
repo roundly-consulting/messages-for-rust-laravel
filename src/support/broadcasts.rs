@@ -1,6 +1,6 @@
 //! The model broadcasts (the PHP models' `BroadcastsEvents`): names, channels and payloads.
 
-use package_toolkit_for_rust_laravel::reference::ModelRef;
+use package_toolkit_for_rust_laravel::reference::{self, ModelRef};
 use serde_json::{Value, json};
 
 use crate::config::{MessagesConfig, ModelEvent};
@@ -19,7 +19,7 @@ pub(crate) fn enabled() -> bool {
 
 /// `participant` as the host renders it.
 pub(crate) async fn render(participant: &ModelRef) -> Result<Value, MessagesError> {
-    crate::support::keys::render(PARTICIPANT_ROLE, participant).await
+    Ok(reference::render_one(PARTICIPANT_ROLE, participant).await?)
 }
 
 fn on_thread(template: &str, thread_id: crate::MessagingId) -> Vec<String> {
