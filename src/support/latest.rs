@@ -15,7 +15,7 @@ pub(crate) async fn sync(thread_id: crate::MessagingId) -> Result<Option<crate::
             .lock_for_update()
             .value::<crate::MessagingId>("id")
             .await?;
-        let latest = reads::newest_message_id(thread_id).await.map_err(framework)?;
+        let latest = reads::newest_message_id(thread_id, true).await.map_err(framework)?;
         db::table("messaging_threads")
             .filter(col("id").eq(thread_id))
             .update(values! { last_message_id: latest })

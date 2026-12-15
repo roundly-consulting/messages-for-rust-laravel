@@ -28,7 +28,7 @@ impl MarkRead {
         let Some(mut row) = reads::participation(thread.id, &participant).await? else {
             return Err(MessagesError::NotAParticipant(participant));
         };
-        let latest = reads::newest_message_id(row.thread_id).await?;
+        let latest = reads::newest_message_id(row.thread_id, false).await?;
         update!(row {
             read_at: Some(time::now()),
             last_read_message_id: latest,

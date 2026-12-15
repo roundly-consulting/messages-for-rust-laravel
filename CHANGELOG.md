@@ -55,3 +55,5 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
   `class_basename`; a host renderer's own `type` is kept.
 - `Thread::latest_message()` and `latest_message_preview()` read the stored pointer, so a thread
   held before a send sees the new message.
+- On MySQL and MariaDB the newest-message lookup under the thread lock reads with a shared lock,
+  so a REPEATABLE READ snapshot cannot point the thread at an unsent message.
