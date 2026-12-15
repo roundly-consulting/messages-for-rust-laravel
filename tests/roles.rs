@@ -401,3 +401,40 @@ async fn errors_read_in_the_locale(app: Application) -> laravel::Result<()> {
     assert_eq!(laravel::Error::from(error).status().as_u16(), 403);
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_role_change_holds_the_thread_lock(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    if common::on_sqlite()? {
+        return Ok(()); // SQLite compiles no row locks.
+    }
+    let ada = r(&common::person(Some("Ada")).await?);
+    let bob = r(&common::person(Some("Bob")).await?);
+    let crew = messages()
+        .start("Crew")
+        .with_participants([ada.clone(), bob.clone()])
+        .create()
+        .await?;
+    let queries = std::sync::Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+    let seen = std::sync::Arc::clone(&queries);
+    laravel::db::listen(move |query| {
+        seen.lock().expect("lock").push(query.sql.to_lowercase());
+    });
+    messages()
+        .thread(&crew)
+        .participants()
+        .set_role(&bob, ParticipantRole::Admin, Some(&ada))
+        .await?;
+    let queries = queries.lock().expect("lock").clone();
+    let locked = queries
+        .iter()
+        .position(|sql| sql.contains("messaging_threads") && sql.contains("for update"));
+    let written = queries
+        .iter()
+        .position(|sql| sql.starts_with("update") && sql.contains("messaging_participants"));
+    assert!(
+        matches!((locked, written), (Some(locked), Some(written)) if locked < written),
+        "{queries:#?}"
+    );
+    Ok(())
+}

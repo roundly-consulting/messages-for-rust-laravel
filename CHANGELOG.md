@@ -57,3 +57,5 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
   held before a send sees the new message.
 - On MySQL and MariaDB the newest-message lookup under the thread lock reads with a shared lock,
   so a REPEATABLE READ snapshot cannot point the thread at an unsent message.
+- A role change reads, checks and writes under the thread lock, so a racing ownership transfer
+  cannot leave the thread without an owner.
