@@ -60,12 +60,16 @@ impl AddParticipant {
             .await
             .map_err(MessagesError::lift),
         );
-        self.notice(
-            &input.thread,
-            &participant,
-            "messages::messages.system.participant_joined",
-        )
-        .await?;
+        // The notice is a write of its own after the join committed: a failure (a host renderer
+        // that is down) is reported, so the join isn't retried and the notice isn't lost twice.
+        committed::reported(
+            self.notice(
+                &input.thread,
+                &participant,
+                "messages::messages.system.participant_joined",
+            )
+            .await,
+        );
         Ok((joined, true))
     }
 

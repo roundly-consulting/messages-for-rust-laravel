@@ -58,13 +58,17 @@ impl RemoveParticipant {
             .await
             .map_err(MessagesError::lift),
         );
-        system_notice(
-            &self.send,
-            &input.thread,
-            &participant,
-            "messages::messages.system.participant_left",
-        )
-        .await
+        // After the removal committed: a failing notice is reported, never returned.
+        committed::reported(
+            system_notice(
+                &self.send,
+                &input.thread,
+                &participant,
+                "messages::messages.system.participant_left",
+            )
+            .await,
+        );
+        Ok(())
     }
 }
 

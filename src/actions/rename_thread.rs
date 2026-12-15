@@ -62,7 +62,8 @@ impl RenameThread {
             let mut notice = NewMessage::new(&thread, "messages::messages.system.thread_renamed");
             notice.kind = MessageType::System;
             notice.meta = meta;
-            self.send.execute(notice).await?;
+            // After the rename: a failing notice is reported, never returned.
+            committed::reported(self.send.execute(notice).await.map(|_| ()));
         }
         Ok(thread)
     }

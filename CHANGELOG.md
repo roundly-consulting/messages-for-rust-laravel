@@ -47,3 +47,6 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
   `ThreadCreated`, `MessageEdited`, `MessageDeleted`, `ParticipantJoined`, `ParticipantLeft`,
   `ThreadRead`, `ThreadRenamed`, `ThreadArchived`) is reported and the stored result returned, so
   a retry cannot store the write twice.
+- With `MESSAGES_SYSTEM_MESSAGES` on, a failing system notice (a host renderer that is down) after
+  a join, removal or rename is reported and the stored change returned, instead of failing a call
+  whose retry would skip the notice.
