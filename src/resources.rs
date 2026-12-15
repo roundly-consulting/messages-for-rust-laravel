@@ -3,7 +3,7 @@
 //! `messages.participant` and `messages.context` roles, so no class name reaches the wire; the
 //! default renderer sends `{id, type}` with the morph name.
 
-use package_toolkit_for_rust_laravel::reference::{self, ModelRef};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::{Map, Value, json};
 
 use crate::enums::MessageType;
@@ -113,10 +113,7 @@ impl ThreadResource {
         if self.context
             && let Some(context) = thread.context()
         {
-            json.insert(
-                "context".to_owned(),
-                reference::render_one(CONTEXT_ROLE, &context).await?,
-            );
+            json.insert("context".to_owned(), keys::render(CONTEXT_ROLE, &context).await?);
         }
         Ok(Value::Object(json))
     }
@@ -169,7 +166,7 @@ impl MessageResource {
         json.insert("is_deleted".to_owned(), json!(message.trashed()));
         if self.sender {
             let sender = match message.sender() {
-                Some(sender) => reference::render_one(PARTICIPANT_ROLE, &sender).await?,
+                Some(sender) => keys::render(PARTICIPANT_ROLE, &sender).await?,
                 None => Value::Null,
             };
             json.insert("sender".to_owned(), sender);
@@ -250,7 +247,7 @@ impl ParticipantResource {
         if self.with_participant {
             json.insert(
                 "participant".to_owned(),
-                reference::render_one(PARTICIPANT_ROLE, &participant.participant()).await?,
+                keys::render(PARTICIPANT_ROLE, &participant.participant()).await?,
             );
         }
         Ok(Value::Object(json))

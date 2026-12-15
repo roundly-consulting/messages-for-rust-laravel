@@ -1,5 +1,5 @@
 use laravel::model::create;
-use package_toolkit_for_rust_laravel::reference::{self, ModelRef};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 use serde_json::Map;
 
 use crate::actions::SendMessage;
@@ -89,7 +89,7 @@ pub(crate) async fn system_notice(
     if !MessagesConfig::current().system_messages {
         return Ok(());
     }
-    let rendered = reference::render_one("messages.participant", participant).await?;
+    let rendered = keys::render("messages.participant", participant).await?;
     let mut meta = Map::new();
     meta.insert("participant".to_owned(), rendered);
     let mut message = NewMessage::new(thread, key);

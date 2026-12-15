@@ -50,3 +50,6 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 - With `MESSAGES_SYSTEM_MESSAGES` on, a failing system notice (a host renderer that is down) after
   a join, removal or rename is reported and the stored change returned, instead of failing a call
   whose retry would skip the notice.
+- Host references rendered by the default renderer carry the morph name's basename (`User`, never
+  `App\\Models\\User`) in resources, broadcasts and system-notice meta, like PHP's
+  `class_basename`; a host renderer's own `type` is kept.

@@ -164,7 +164,8 @@ async fn previews_truncate_long_bodies(app: Application) -> laravel::Result<()> 
     let preview = message.preview();
     assert!(preview.ends_with("..."), "{preview}");
     assert!(preview.chars().count() <= 123, "{preview}");
-    assert_eq!(thread.latest_message_preview().await?, None);
+    // The held thread reads the stored pointer, so it sees the message just sent.
+    assert_eq!(thread.latest_message_preview().await?, Some(preview));
     Ok(())
 }
 
@@ -326,5 +327,23 @@ async fn image_attachments_are_warmed_on_the_queue(app: Application) -> laravel:
         .ok_or_else(|| laravel::Error::msg("no media"))?;
     WarmAttachmentVariants { media_id: media.id }.dispatch_sync().await?;
     WarmAttachmentVariants { media_id: 999 }.dispatch_sync().await?;
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn the_default_renderer_sends_basenames_only(app: Application) -> laravel::Result<()> {
+    use package_toolkit_for_rust_laravel::reference::{DefaultReference, RenderReference};
+    app.swap_as(Arc::new(DefaultReference) as Arc<dyn RenderReference>);
+    let person = common::person(Some("Ada")).await?;
+    let ada = ModelRef::new("App\\Models\\Person", person.id);
+    let crew = messages().start("Crew").create().await?;
+    messages().thread(&crew).participants().add(&ada, None, None).await?;
+    let sent = messages().send(&crew, Some(&ada), "Hello").await?;
+    let message = MessageResource::new(&sent).with_sender().to_json().await?;
+    assert_eq!(message["sender"]["type"], json!("Person"));
+    let thread = ThreadResource::new(&crew).with_participants().to_json().await?;
+    assert_eq!(thread["participants"][0]["participant"]["type"], json!("Person"));
+    assert!(!message.to_string().contains("Models"), "{message}");
+    assert!(!thread.to_string().contains("Models"), "{thread}");
     Ok(())
 }

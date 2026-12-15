@@ -142,6 +142,20 @@ pub(crate) fn basename(kind: &str) -> &str {
     kind.rsplit('\\').next().unwrap_or(kind)
 }
 
+/// `reference` rendered under `role` by the host's renderer. A renderer that answers the
+/// reference's own `type` (the toolkit's default does) gets its basename instead: a host without
+/// a morph map stores `App\\Models\\User`, and the wire never carries a class name (PHP sends
+/// `class_basename`). A host renderer's own `type` is kept.
+pub(crate) async fn render(role: &str, reference: &ModelRef) -> Result<serde_json::Value, MessagesError> {
+    let mut value = package_toolkit_for_rust_laravel::reference::render_one(role, reference).await?;
+    if let Some(object) = value.as_object_mut()
+        && object.get("type").and_then(serde_json::Value::as_str) == Some(reference.kind.as_str())
+    {
+        object.insert("type".to_owned(), serde_json::Value::from(basename(&reference.kind)));
+    }
+    Ok(value)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
