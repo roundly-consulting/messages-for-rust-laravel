@@ -45,11 +45,16 @@ impl SendMessage {
             meta.insert("quote".to_owned(), quote(&input.thread, parent).await?);
         }
         let message = committed::transaction(async move || store(input, sender, meta).await).await?;
-        MessageSent {
-            message: message.clone(),
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            MessageSent {
+                message: message.clone(),
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         Ok(message)
     }
 }

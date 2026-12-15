@@ -10,7 +10,10 @@ use laravel::broadcast;
 use laravel::event::{self, Event};
 use laravel::model::Created;
 use laravel::testing::prelude::*;
-use messages_for_rust_laravel::{Message, MessageSent, Participant, ThreadCreated, messages, register_channels};
+use messages_for_rust_laravel::{
+    Message, MessageDeleted, MessageEdited, MessageSent, Participant, ParticipantJoined, ParticipantLeft,
+    ThreadArchived, ThreadCreated, ThreadRead, ThreadRenamed, messages, register_channels,
+};
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RenderReference};
 use serde_json::{Value, json};
@@ -92,6 +95,76 @@ async fn a_failing_host_listener_after_the_commit_is_reported(app: Application) 
     Ok(())
 }
 
+async fn fails_sent(_event: Event<MessageSent>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_created(_event: Event<ThreadCreated>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_edited(_event: Event<MessageEdited>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_deleted(_event: Event<MessageDeleted>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_joined(_event: Event<ParticipantJoined>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_left(_event: Event<ParticipantLeft>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_read(_event: Event<ThreadRead>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_renamed(_event: Event<ThreadRenamed>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+async fn fails_archived(_event: Event<ThreadArchived>) -> laravel::Result<()> {
+    Err(laravel::Error::msg("host listener failed"))
+}
+
+fn failing_event_listeners() -> Application {
+    common::configure()
+        .with_events(|events, _| {
+            events.listen(fails_sent);
+            events.listen(fails_created);
+            events.listen(fails_edited);
+            events.listen(fails_deleted);
+            events.listen(fails_joined);
+            events.listen(fails_left);
+            events.listen(fails_read);
+            events.listen(fails_renamed);
+            events.listen(fails_archived);
+        })
+        .create()
+}
+
+#[laravel::test(app = failing_event_listeners)]
+async fn a_failing_listener_on_a_package_event_never_fails_a_stored_write(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = r(&common::person(Some("Ada")).await?);
+    let bob = r(&common::person(Some("Bob")).await?);
+    let crew = messages()
+        .start("Crew")
+        .with_participants([ada.clone()])
+        .create()
+        .await?;
+    let sent = messages().send(&crew, Some(&ada), "Hello").await?;
+    assert_eq!(Message::query().count().await?, 1, "stored once, no retry needed");
+    messages().message(&sent).edit("Hello!", Some(&ada)).await?;
+    messages()
+        .thread(&crew)
+        .participants()
+        .add(&bob, None, Some(&ada))
+        .await?;
+    messages().thread(&crew).participants().remove(&bob, Some(&ada)).await?;
+    messages().mark_read(&crew, &ada).await?;
+    messages().thread(&crew).rename(Some("Team"), Some(&ada)).await?;
+    messages().thread(&crew).archive(Some(&ada)).await?;
+    messages().message(&sent).delete(Some(&ada)).await?;
+    Ok(())
+}
+
 fn custom_channels() -> Application {
     common::configure_with(&[
         ("REALTIME_MESSAGES", "true"),
@@ -154,5 +227,33 @@ async fn custom_channel_names_are_authorised(app: Application) -> laravel::Resul
         .acting_as(&eve)
         .await
         .assert_forbidden();
+    Ok(())
+}
+
+fn notices_with_a_down_renderer() -> Application {
+    common::configure_with(&[("MESSAGES_SYSTEM_MESSAGES", "true")])
+        .with_services(|app| {
+            app.instance_as(Arc::new(Down) as Arc<dyn RenderReference>);
+        })
+        .create()
+}
+
+#[laravel::test(app = notices_with_a_down_renderer)]
+async fn a_failing_system_notice_never_fails_a_stored_change(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = r(&common::person(Some("Ada")).await?);
+    let bob = r(&common::person(Some("Bob")).await?);
+    let crew = messages()
+        .start("Crew")
+        .with_participants([ada.clone()])
+        .create()
+        .await?;
+    messages()
+        .thread(&crew)
+        .participants()
+        .add(&bob, None, Some(&ada))
+        .await?;
+    assert_eq!(Participant::query().count().await?, 2);
+    messages().thread(&crew).participants().remove(&bob, Some(&ada)).await?;
     Ok(())
 }

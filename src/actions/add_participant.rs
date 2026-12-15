@@ -50,11 +50,16 @@ impl AddParticipant {
             return Ok((joined, false));
         }
         touch(input.thread.id).await?;
-        ParticipantJoined {
-            participant: joined.clone(),
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            ParticipantJoined {
+                participant: joined.clone(),
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         self.notice(
             &input.thread,
             &participant,

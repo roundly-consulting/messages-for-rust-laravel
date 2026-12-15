@@ -4,7 +4,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::error::MessagesError;
 use crate::events::ThreadRead;
 use crate::models::{Participant, Thread};
-use crate::support::{keys, reads, time};
+use crate::support::{committed, keys, reads, time};
 
 /// Marks a thread read for a participant (the PHP `MarkRead`): their pointer moves to the newest
 /// message, and `read_at` to now.
@@ -34,11 +34,16 @@ impl MarkRead {
             last_read_message_id: latest,
         })
         .await?;
-        ThreadRead {
-            participant: row.clone(),
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            ThreadRead {
+                participant: row.clone(),
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         Ok(row)
     }
 }

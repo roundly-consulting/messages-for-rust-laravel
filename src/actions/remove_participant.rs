@@ -47,12 +47,17 @@ impl RemoveParticipant {
             committed::transaction(async move || remove(&thread, &participant, removes_other.as_ref()).await).await?;
         }
         touch(input.thread.id).await?;
-        ParticipantLeft {
-            thread: input.thread.clone(),
-            participant: participant.clone(),
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            ParticipantLeft {
+                thread: input.thread.clone(),
+                participant: participant.clone(),
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         system_notice(
             &self.send,
             &input.thread,

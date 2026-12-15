@@ -85,7 +85,14 @@ impl StartThread {
         }))
         .await?;
         let thread = Thread::query().find(thread.id).await?.unwrap_or(thread);
-        ThreadCreated { thread: thread.clone() }.dispatch().await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            ThreadCreated { thread: thread.clone() }
+                .dispatch()
+                .await
+                .map_err(MessagesError::lift),
+        );
         committed::reported(broadcasts::thread_created(&thread).await);
         Ok(thread)
     }

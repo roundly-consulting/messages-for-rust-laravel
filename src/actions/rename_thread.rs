@@ -9,7 +9,7 @@ use crate::enums::MessageType;
 use crate::error::{Action, MessagesError};
 use crate::events::ThreadRenamed;
 use crate::models::Thread;
-use crate::support::{keys, permissions};
+use crate::support::{committed, keys, permissions};
 
 /// Renames a thread (the PHP `RenameThread`), by a manager.
 #[derive(Debug, Clone, Copy, Default)]
@@ -45,12 +45,17 @@ impl RenameThread {
         if thread.name != name {
             update!(thread { name: name.clone() }).await?;
         }
-        ThreadRenamed {
-            thread: thread.clone(),
-            previous,
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            ThreadRenamed {
+                thread: thread.clone(),
+                previous,
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         if MessagesConfig::current().system_messages {
             let mut meta = Map::new();
             meta.insert("name".to_owned(), Value::String(name.unwrap_or_default()));

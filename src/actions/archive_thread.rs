@@ -4,7 +4,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::error::{Action, MessagesError};
 use crate::events::ThreadArchived;
 use crate::models::Thread;
-use crate::support::{keys, permissions, time};
+use crate::support::{committed, keys, permissions, time};
 
 /// Archives a thread once (the PHP `ArchiveThread`), by a manager.
 #[derive(Debug, Clone, Copy, Default)]
@@ -32,7 +32,14 @@ impl ArchiveThread {
                 archived_at: Some(time::now())
             })
             .await?;
-            ThreadArchived { thread: thread.clone() }.dispatch().await?;
+            // After the write: a failing host listener is reported, never returned (no retry
+            // may store the write twice).
+            committed::reported(
+                ThreadArchived { thread: thread.clone() }
+                    .dispatch()
+                    .await
+                    .map_err(MessagesError::lift),
+            );
         }
         Ok(thread)
     }

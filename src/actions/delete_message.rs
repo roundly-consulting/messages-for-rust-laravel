@@ -4,7 +4,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::error::{Action, MessagesError};
 use crate::events::MessageDeleted;
 use crate::models::Message;
-use crate::support::{keys, permissions, reads, time};
+use crate::support::{committed, keys, permissions, reads, time};
 
 /// Unsends a message (the PHP `DeleteMessage`): a soft delete. Its author may, while they take
 /// part; otherwise a manager of the thread.
@@ -42,11 +42,16 @@ impl DeleteMessage {
             deleted_at: Some(time::now())
         })
         .await?;
-        MessageDeleted {
-            message: message.clone(),
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            MessageDeleted {
+                message: message.clone(),
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         Ok(message)
     }
 }

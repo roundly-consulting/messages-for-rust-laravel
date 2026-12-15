@@ -4,7 +4,7 @@ use crate::data::MessageEdit;
 use crate::error::MessagesError;
 use crate::events::MessageEdited;
 use crate::models::Message;
-use crate::support::{keys, permissions};
+use crate::support::{committed, keys, permissions};
 
 /// Edits a message (the PHP `EditMessage`): only its author, while they take part.
 #[derive(Debug, Clone, Copy, Default)]
@@ -33,11 +33,16 @@ impl EditMessage {
         if message.message != input.body {
             update!(message { message: input.body }).await?;
         }
-        MessageEdited {
-            message: message.clone(),
-        }
-        .dispatch()
-        .await?;
+        // After the write: a failing host listener is reported, never returned (no retry
+        // may store the write twice).
+        committed::reported(
+            MessageEdited {
+                message: message.clone(),
+            }
+            .dispatch()
+            .await
+            .map_err(MessagesError::lift),
+        );
         Ok(message)
     }
 }

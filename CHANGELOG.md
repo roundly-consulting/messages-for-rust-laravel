@@ -43,3 +43,7 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
   fire.
 - Custom `MESSAGES_BROADCASTING_*_CHANNEL` names are authorized (they were refused with 403).
 - `messages:prune` reads keys a page at a time instead of loading every prunable message.
+- A host listener failing on a package event dispatched after the write (`MessageSent`,
+  `ThreadCreated`, `MessageEdited`, `MessageDeleted`, `ParticipantJoined`, `ParticipantLeft`,
+  `ThreadRead`, `ThreadRenamed`, `ThreadArchived`) is reported and the stored result returned, so
+  a retry cannot store the write twice.
