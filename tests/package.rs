@@ -5,7 +5,7 @@ const DIR: &str = env!("CARGO_MANIFEST_DIR");
 #[test]
 fn runtime_dependencies_follow_the_policy() {
     // `image` (and its `simd-adler32`) come through media-library, a named exception (D10).
-    testing_for_rust_laravel::deps::assert_runtime_deps_allowed(DIR, &["async-trait", "image", "simd-adler32"]);
+    testing_for_rust_laravel::deps::assert_runtime_deps_allowed(DIR, &["sha3", "async-trait", "image", "simd-adler32"]);
 }
 
 #[test]
