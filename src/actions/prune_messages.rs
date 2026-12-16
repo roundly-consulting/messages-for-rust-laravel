@@ -68,13 +68,13 @@ impl PruneMessages {
                     break;
                 };
                 // A key at or before the cursor means the next page would repeat this one forever:
-                // Laravel Rust binds a ULID upper case, so lower-case ULIDs (PHP's `HasUlids`) all
-                // compare greater.
+                // ULIDs bind lower case (PHP's `HasUlids`), and a table that still mixes in
+                // upper-case keys an older build wrote doesn't sort by time under byte order.
                 if let Some(after) = after
                     && ids.iter().any(|id| *id <= after)
                 {
                     return Err(laravel::Error::msg(format!(
-                        "Paging [messaging_messages] stopped: the keys did not move past [{after}]. ULID keys must be stored upper case."
+                        "Paging [messaging_messages] stopped: the keys did not move past [{after}]. ULID keys must be stored lower case."
                     ))
                     .into());
                 }

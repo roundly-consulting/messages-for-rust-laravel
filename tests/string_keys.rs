@@ -60,7 +60,7 @@ async fn string_keyed_hosts_are_stored_by_their_keys(app: Application) -> larave
     assert_eq!(thread.context(), Some(r(&company)));
     let sent = messages().send(&thread, Some(&r(&ada)), "Hello").await?;
     assert_eq!(sent.sender_id, Some(ada.id));
-    // The columns hold the keys as PHP writes them: a UUID in lowercase, a ULID in uppercase.
+    // The columns hold the keys as PHP writes them: UUIDs and ULIDs lower case.
     assert_eq!(
         stored("messaging_messages", "sender_id").await?,
         Some(ada.id.to_string())
@@ -253,12 +253,11 @@ async fn the_primary_key_type_setting_must_name_the_built_type() {
     );
 }
 
-// Laravel Rust binds a ULID upper case and PHP's `HasUlids` stores it lower case, so a cursor over
-// lower-case message keys never moves: the prune stops with an error instead of repeating a page
-// forever.
+/// Q28: ULID message keys bind lower case, as PHP's `HasUlids` stores them, so the prune's keyset
+/// walk over rows PHP wrote moves past every page.
 #[cfg(feature = "ulid-ids")]
 #[laravel::test(app = common::create)]
-async fn pruning_lower_case_ulids_stops_instead_of_looping(app: Application) -> laravel::Result<()> {
+async fn pruning_lower_case_ulids_walks_every_page(app: Application) -> laravel::Result<()> {
     let ada = r(&common::person(Some("Ada")).await?);
     let thread = messages()
         .start("Crew")
@@ -272,19 +271,33 @@ async fn pruning_lower_case_ulids_stops_instead_of_looping(app: Application) -> 
             .update(laravel::db::values! { id: sent.id.to_string().to_ascii_lowercase() })
             .await?;
     }
+    let ids: Vec<String> = laravel::db::table("messaging_messages")
+        .select(["id"])
+        .pluck("id")
+        .await?;
+    assert!(ids.iter().all(|id| *id == id.to_lowercase()), "{ids:?}");
     app.travel(100.days());
     let pruned = tokio::time::timeout(std::time::Duration::from_secs(30), messages().prune(Some(90), None)).await;
     let Ok(pruned) = pruned else {
         panic!("it repeated a page forever");
     };
-    // SQLite compares bytes: every lower-case key sorts after the upper-case cursor, so the walk
-    // must stop with an error. PostgreSQL's default collation orders letters case-insensitively,
-    // so there it may finish.
-    if std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite") {
-        let Err(error) = pruned else {
-            panic!("the prune must stop with an error, got {pruned:?}");
-        };
-        assert!(error.to_string().contains("did not move past"), "{error}");
-    }
+    // The thread's opening system message is older too.
+    assert!(pruned? >= 2);
+    assert_eq!(Message::query().count().await?, 0);
+    Ok(())
+}
+
+/// Q28: ULID host keys are stored lower case, as PHP's `HasUlids` writes them.
+#[cfg(feature = "ulid-keys")]
+#[laravel::test(app = common::create)]
+async fn ulid_host_keys_are_stored_lower_case(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let ada = common::person(Some("Ada")).await?;
+    let bob = common::person(Some("Bob")).await?;
+    let thread = messages().direct(&r(&ada), &r(&bob), None).await?;
+    messages().send(&thread, Some(&r(&ada)), "Hello").await?;
+    let sender = stored("messaging_messages", "sender_id").await?.unwrap_or_default();
+    assert_eq!(sender, sender.to_lowercase());
+    assert_eq!(sender, ada.id.to_string().to_lowercase());
     Ok(())
 }

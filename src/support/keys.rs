@@ -1,7 +1,7 @@
 //! Host model keys and the package's own row keys, each typed at build time (the PHP twin's
 //! `messages.key_type` and `messages.primary_key_type`). A reference is normalised before it is
 //! stored, compared or authorised: `"5"` and `5` are the same participant, and a key that doesn't
-//! spell the built type canonically (`"05"`, `"+5"`, an upper-case UUID, a lower-case ULID) is
+//! spell the built type canonically (`"05"`, `"+5"`, an upper-case UUID or ULID) is
 //! refused rather than matched loosely.
 
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
@@ -19,9 +19,10 @@ compile_error!("enable one of the `ulid-ids` and `uuid-ids` features, not both")
 /// feature (`MESSAGES_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// The key of a sender, participant or context (the `ulid-keys` feature).
+/// The key of a sender, participant or context (the `ulid-keys` feature), bound and stored lower
+/// case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = laravel::str::Ulid;
+pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// The key of a sender, participant or context (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -32,9 +33,10 @@ pub type HostKey = laravel::str::Uuid;
 /// ordering by key stays oldest first.
 #[cfg(not(any(feature = "ulid-ids", feature = "uuid-ids")))]
 pub type MessagingId = i64;
-/// The key of the package's own rows (the `ulid-ids` feature).
+/// The key of the package's own rows (the `ulid-ids` feature), bound and stored lower case as PHP's
+/// `HasUlids` writes it.
 #[cfg(feature = "ulid-ids")]
-pub type MessagingId = laravel::str::Ulid;
+pub type MessagingId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// The key of the package's own rows (the `uuid-ids` feature).
 #[cfg(feature = "uuid-ids")]
 pub type MessagingId = laravel::str::Uuid;
@@ -128,7 +130,7 @@ pub(crate) fn fake_host_key(fake: &mut laravel::model::Faker) -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        fake.ulid()
+        fake.ulid().into()
     }
     #[cfg(feature = "uuid-keys")]
     {
@@ -175,7 +177,7 @@ mod tests {
         #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
         let id: HostKey = 7;
         #[cfg(feature = "ulid-keys")]
-        let id = laravel::str::Ulid::from(7_u128);
+        let id = HostKey::from(laravel::str::Ulid::from(7_u128));
         #[cfg(feature = "uuid-keys")]
         let id = laravel::str::Uuid::from_u128(7);
         assert!(stored(Some(&String::new()), Some(id)).is_none());
@@ -187,16 +189,19 @@ mod tests {
     }
 
     #[test]
-    fn uuids_are_read_lowercase_and_ulids_uppercase() {
+    fn uuids_and_ulids_are_read_lowercase() {
         let lower = "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192";
         let read = parse::<laravel::str::Uuid>(&RefKey::String(lower.into()), false);
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
         assert!(parse::<laravel::str::Uuid>(&RefKey::String(lower.to_uppercase()), false).is_none());
         assert!(parse::<laravel::str::Uuid>(&RefKey::Int(5), false).is_none());
-        let upper = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
-        let read = parse::<laravel::str::Ulid>(&RefKey::String(upper.into()), false);
-        assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(upper));
-        assert!(parse::<laravel::str::Ulid>(&RefKey::String(upper.to_lowercase()), false).is_none());
+        let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
+        let read = parse::<package_toolkit_for_rust_laravel::ulid::LowerUlid>(&RefKey::String(lower.into()), false);
+        assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
+        assert!(
+            parse::<package_toolkit_for_rust_laravel::ulid::LowerUlid>(&RefKey::String(lower.to_uppercase()), false)
+                .is_none()
+        );
         assert_eq!(key(&ModelRef::new("user", 5)).is_ok(), host_key_type() == "bigint");
         assert_eq!(row_id("5").is_some(), primary_key_type() == "bigint");
     }

@@ -30,6 +30,9 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- With `ulid-keys` / `ulid-ids`, `HostKey` / `MessagingId` are the toolkit's `LowerUlid`: ULIDs are
+  bound, stored and read lower case, as PHP's `HasUlids` writes them, so rows the PHP twin wrote
+  match on PostgreSQL and SQLite; an upper-case ULID is `UnsupportedKey` (breaking).
 - `register_channels::<User>(config)` takes the routes' configuration and returns the closure for
   `routing.channels`, so custom channel names get their authorizers (breaking).
 
