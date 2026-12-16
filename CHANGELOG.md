@@ -35,6 +35,8 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 
 ### Fixed
 
+- On SQLite, `prune` returns the messages it deleted: Laravel Rust 0.3 counts the foreign-key
+  actions (a reply's `parent_message_id` set to null) as affected rows too.
 - `api()` and `messages()` return an error outside an application instead of panicking.
 - A string participant key must spell its integer canonically: `"05"`, `"+5"` and `" 5"` are
   `UnsupportedKey`, and `messages:prune --thread=05` names no thread.

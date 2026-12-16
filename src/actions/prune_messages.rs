@@ -89,7 +89,19 @@ impl PruneMessages {
             .distinct()
             .pluck("thread_id")
             .await?;
-        let pruned = query().delete().await?;
+        let pruned = if db::default_connection()?.driver() == db::Driver::Sqlite {
+            // Laravel Rust 0.3 counts SQLite's foreign-key actions (a reply's `parent_message_id`
+            // set to null) as affected rows; PHP's PDO counts the deleted messages only. Count
+            // them in the delete's transaction instead.
+            Box::pin(db::transaction(async |_| {
+                let pruned = query().count().await?;
+                query().delete().await?;
+                Ok(pruned)
+            }))
+            .await?
+        } else {
+            query().delete().await?
+        };
         for thread_id in thread_ids {
             latest::sync(thread_id).await?;
         }
