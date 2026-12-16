@@ -2,9 +2,9 @@
 //! direct threads between two models (keyed by `direct_key`), optionally inside a context model.
 //! Soft-deleted. The PHP twin's final schema in one migration.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("messaging_threads", |table| {
             #[cfg(not(any(feature = "uuid-ids", feature = "ulid-ids")))]

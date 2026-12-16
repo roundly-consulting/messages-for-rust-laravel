@@ -2,9 +2,9 @@
 //! (`last_read_message_id`, with `read_at` as the fallback once that message is pruned).
 //! Soft-deleted when they leave.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("messaging_participants", |table| {
             #[cfg(not(any(feature = "uuid-ids", feature = "ulid-ids")))]

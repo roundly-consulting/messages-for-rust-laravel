@@ -29,6 +29,7 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 
 ### Changed
 
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
 - `register_channels::<User>(config)` takes the routes' configuration and returns the closure for
   `routing.channels`, so custom channel names get their authorizers (breaking).
 

@@ -1,9 +1,9 @@
 //! Messages: a sender (none for a system notice), the body, an optional parent (a reply), the
 //! type and the meta (quote snapshot, edit stamp, system replacements). Soft-deleted (unsent).
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("messaging_messages", |table| {
             #[cfg(not(any(feature = "uuid-ids", feature = "ulid-ids")))]
