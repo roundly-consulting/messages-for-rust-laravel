@@ -4,6 +4,17 @@ All notable changes to `messages-for-rust-laravel` are documented in this file. 
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`), with `package-toolkit-for-rust-laravel`,
+  `enums-for-rust-laravel` and `media-library-for-rust-laravel` 0.2.
+- **Breaking:** with `ulid-keys` / `ulid-ids`, `HostKey` / `MessagingId` are `laravel::str::Ulid` (the
+  toolkit's `LowerUlid` is gone). Keys still bind, store and print lower case, as PHP's `HasUlids`
+  writes them, and a key that isn't spelled lower case (upper or mixed case) is still `UnsupportedKey`.
+- Attachments added in a host transaction that rolls back are now deleted (media-library 0.2).
+
 ## 0.1.0 - 2026-12-16
 
 ### Added

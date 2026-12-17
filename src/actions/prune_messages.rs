@@ -48,9 +48,9 @@ impl PruneMessages {
             }
         };
         // Keys only, a page at a time (the PHP `each()` + `distinct()->pluck()`): a first prune of
-        // a large table never holds every message in memory. Keyset pages on the key itself: the
-        // framework's `chunk_by_id` reads integer keys only, and UUID v7 / ULID keys are
-        // time-ordered too.
+        // a large table never holds every message in memory. Keyset pages on the key itself (UUID v7
+        // and ULID keys are time-ordered too), by hand rather than with `chunk_by_id`, which has no
+        // guard against a cursor that doesn't move past a page.
         if MessagesConfig::current().cleanup_on_force_delete {
             let mut after: Option<crate::MessagingId> = None;
             loop {

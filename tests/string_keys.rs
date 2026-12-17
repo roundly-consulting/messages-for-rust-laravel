@@ -32,6 +32,17 @@ fn respelled(key: &str) -> String {
     }
 }
 
+/// A key with its first half upper case and the rest lower case.
+fn mixed(key: &str) -> String {
+    let (head, tail) = key.split_at(key.len() / 2);
+    let mixed = format!("{}{}", head.to_uppercase(), tail.to_lowercase());
+    assert!(
+        mixed != key.to_lowercase() && mixed != key.to_uppercase(),
+        "{mixed} is one case"
+    );
+    mixed
+}
+
 async fn boot_error(envs: &[(&str, &str)]) -> String {
     common::configure_with(envs)
         .create()
@@ -98,6 +109,8 @@ async fn a_key_of_another_type_or_spelling_is_refused(app: Application) -> larav
         ModelRef::new(r(&ada).kind, 5),
         ModelRef::new(r(&ada).kind, "5"),
         ModelRef::new(r(&ada).kind, respelled(&ada.id.to_string())),
+        // Laravel Rust 0.4's `Ulid` / `Uuid` parse mixed case; the canonical spelling check refuses it.
+        ModelRef::new(r(&ada).kind, mixed(&ada.id.to_string())),
         ModelRef::new(r(&ada).kind, format!(" {}", ada.id)),
     ] {
         let refused = messages().send(&thread, Some(&sender), "it is me").await;

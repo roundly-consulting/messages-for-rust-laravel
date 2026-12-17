@@ -22,7 +22,7 @@ pub type HostKey = i64;
 /// The key of a sender, participant or context (the `ulid-keys` feature), bound and stored lower
 /// case as PHP's `HasUlids` writes it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// The key of a sender, participant or context (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -36,7 +36,7 @@ pub type MessagingId = i64;
 /// The key of the package's own rows (the `ulid-ids` feature), bound and stored lower case as PHP's
 /// `HasUlids` writes it.
 #[cfg(feature = "ulid-ids")]
-pub type MessagingId = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type MessagingId = laravel::str::Ulid;
 /// The key of the package's own rows (the `uuid-ids` feature).
 #[cfg(feature = "uuid-ids")]
 pub type MessagingId = laravel::str::Uuid;
@@ -130,7 +130,7 @@ pub(crate) fn fake_host_key(fake: &mut laravel::model::Faker) -> HostKey {
     }
     #[cfg(feature = "ulid-keys")]
     {
-        fake.ulid().into()
+        fake.ulid()
     }
     #[cfg(feature = "uuid-keys")]
     {
@@ -177,7 +177,7 @@ mod tests {
         #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
         let id: HostKey = 7;
         #[cfg(feature = "ulid-keys")]
-        let id = HostKey::from(laravel::str::Ulid::from(7_u128));
+        let id = package_toolkit_for_rust_laravel::ulid::nil();
         #[cfg(feature = "uuid-keys")]
         let id = laravel::str::Uuid::from_u128(7);
         assert!(stored(Some(&String::new()), Some(id)).is_none());
@@ -196,12 +196,17 @@ mod tests {
         assert!(parse::<laravel::str::Uuid>(&RefKey::String(lower.to_uppercase()), false).is_none());
         assert!(parse::<laravel::str::Uuid>(&RefKey::Int(5), false).is_none());
         let lower = "01hzy3m5q8v2n4k6r9t0w1x2y3";
-        let read = parse::<package_toolkit_for_rust_laravel::ulid::LowerUlid>(&RefKey::String(lower.into()), false);
+        let read = parse::<laravel::str::Ulid>(&RefKey::String(lower.into()), false);
         assert_eq!(read.map(|id| id.to_string()).as_deref(), Some(lower));
+        assert!(parse::<laravel::str::Ulid>(&RefKey::String(lower.to_uppercase()), false).is_none());
+        // Laravel Rust 0.4's `Ulid` parses mixed case; the canonical check still refuses it.
         assert!(
-            parse::<package_toolkit_for_rust_laravel::ulid::LowerUlid>(&RefKey::String(lower.to_uppercase()), false)
-                .is_none()
+            lower
+                .parse::<laravel::str::Ulid>()
+                .is_ok_and(|id| id.to_string() == lower)
         );
+        assert!("01HZY3m5q8v2n4k6r9t0w1x2y3".parse::<laravel::str::Ulid>().is_ok());
+        assert!(parse::<laravel::str::Ulid>(&RefKey::String("01HZY3m5q8v2n4k6r9t0w1x2y3".into()), false).is_none());
         assert_eq!(key(&ModelRef::new("user", 5)).is_ok(), host_key_type() == "bigint");
         assert_eq!(row_id("5").is_some(), primary_key_type() == "bigint");
     }
